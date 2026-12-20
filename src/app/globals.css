@@ -93,7 +93,6 @@ label input:not([type="radio"]), label select, .sub-row input {
 .sidebar-note { margin-top: auto; font-size: .63rem; font-weight: 750; letter-spacing: .1em; }
 .sidebar-note span { display: inline-block; width: 7px; height: 7px; margin-right: .35rem; border-radius: 50%; background: #709268; }
 .mobile-brand { display: none; }
-.mobile-sidebar-toggle { display: none; }
 .content { display: grid; align-content: start; gap: 1rem; width: min(100%, 1080px); padding: clamp(1rem, 4vw, 3rem); margin: 0 auto; min-width: 0; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: .8rem; padding-bottom: .3rem; }
 .page-head .eyebrow { margin-bottom: .4rem; }
@@ -235,16 +234,12 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .app-shell { display: block; }
   .mobile-brand { display: block; }
   .mobile-brand br { display: none; }
-  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 25; width: 210px; height: 100dvh; padding: 4.1rem .55rem 1rem; gap: .6rem; border: 0; border-right: 1px solid var(--line); box-shadow: 8px 0 22px #23362a1f; transition: transform 180ms ease; }
-  .sidebar.collapsed { transform: translateX(-156px); box-shadow: none; }
+  .sidebar { position: fixed; inset: auto 0 0; z-index: 25; width: auto; height: auto; padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); gap: 0; border: 0; border-top: 1px solid var(--line); box-shadow: 0 -5px 18px #23362a12; }
   .sidebar > .brand, .sidebar-note { display: none; }
-  .mobile-sidebar-toggle { display: inline-flex; position: absolute; right: .3rem; top: .75rem; background: #eef1e8; }
-  .sidebar nav { display: grid; gap: .3rem; }
-  .sidebar nav button { justify-content: flex-start; min-height: 46px; padding: .55rem .65rem; }
-  .sidebar.collapsed nav button { padding-left: 164px; }
-  .sidebar.collapsed nav span { visibility: hidden; }
-  .content { padding-left: calc(54px + clamp(.4rem, 2vw, 1rem)); padding-right: clamp(.4rem, 2vw, 1rem); padding-bottom: 1.5rem; }
-  .sync-toast { right: .75rem; bottom: .75rem; max-width: calc(100vw - 1.5rem); }
+  .sidebar nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .15rem; }
+  .sidebar nav button { flex-direction: column; justify-content: center; min-height: 49px; padding: .28rem .16rem; gap: .2rem; font-size: .66rem; }
+  .content { padding-left: clamp(.4rem, 2vw, 1rem); padding-right: clamp(.4rem, 2vw, 1rem); padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .sync-toast { right: .75rem; bottom: calc(4.75rem + env(safe-area-inset-bottom)); max-width: calc(100vw - 1.5rem); }
   .inline-delete { display: none; }
   .setting-actions { flex-direction: column; }
   .setting-actions .button { width: 100%; }
@@ -269,7 +264,11 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .calendar-day strong { font-size: .62rem; }
   .calendar-day small { font-size: .55rem; }
   .calendar-weekdays { font-size: .65rem; }
-  .month-controls { grid-column: 1 / -1; }
+  .filters:has(.month-controls) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .month-controls { grid-column: auto; gap: .28rem; min-width: 0; }
+  .month-controls strong { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .month-controls .icon-button { width: 35px; min-height: 39px; }
+  .month-controls .button { display: none; }
   .calendar-header-actions { align-items: flex-end; flex-direction: column; gap: .25rem; }
   .calendar-expand { min-height: 35px; padding: .3rem .5rem; font-size: .74rem; }
   .calendar-day { overflow-wrap: anywhere; }

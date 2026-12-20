@@ -87,7 +87,6 @@ export default function ExpenseManager() {
   const [syncing, setSyncing] = useState(false);
   const [chartType, setChartType] = useState<ChartType>("category");
   const [chartMonths, setChartMonths] = useState<ChartMonths>(6);
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
   const activeChart = chartTypes.find(({ value }) => value === chartType)!;
   const range = tab === "calendar" ? calendarRange(calendarMonth)
@@ -291,11 +290,9 @@ export default function ExpenseManager() {
     : filter === "custom" ? "Custom range" : filters[filter];
 
   return <div className="app-shell">
-    <aside className={`sidebar${sidebarExpanded ? " expanded" : " collapsed"}`}>
+    <aside className="sidebar">
       <Brand/>
-      <button className="icon-button mobile-sidebar-toggle" aria-label={sidebarExpanded ? "Collapse navigation" : "Expand navigation"}
-        aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}><Icon name={sidebarExpanded ? "previous" : "menu"}/></button>
-      <nav aria-label="Main navigation">{tabs.map((name) => <button key={name} title={titles[name]} onClick={() => { nav(name); setSidebarExpanded(false); }} aria-current={tab === name ? "page" : undefined}>
+      <nav aria-label="Main navigation">{tabs.map((name) => <button key={name} title={titles[name]} onClick={() => nav(name)} aria-current={tab === name ? "page" : undefined}>
         <Icon name={name}/><span>{titles[name]}</span>
       </button>)}</nav>
       <p className="sidebar-note"><span/> PRIVATE WORKSPACE</p>
