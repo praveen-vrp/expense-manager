@@ -150,6 +150,9 @@ label input:not([type="radio"]), label select, .sub-row input {
 .spend-dialog-body { display: grid; gap: .8rem; padding: 1.1rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .month-controls { display: flex; align-items: center; justify-content: flex-end; gap: .55rem; grid-column: span 2; }
+.month-field { grid-column: span 2; min-width: 0; }
+.month-field > span { display: block; margin-bottom: .3rem; font-size: .84rem; font-weight: 650; }
+.month-field .month-controls { grid-column: auto; }
 .month-controls strong { flex: 1; text-align: center; }
 .calendar-panel { min-width: 0; }
 .calendar-total { color: var(--green); font-size: 1.2rem; font-weight: 750; }
@@ -279,7 +282,8 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .calendar-day strong { font-size: .62rem; }
   .calendar-day small { font-size: .55rem; }
   .calendar-weekdays { font-size: .65rem; }
-  .filters:has(.month-controls) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .filters:has(.month-field) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .month-field { grid-column: auto; }
   .month-controls { grid-column: auto; gap: .28rem; min-width: 0; }
   .month-controls strong { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .month-controls .icon-button { width: 35px; min-height: 39px; }

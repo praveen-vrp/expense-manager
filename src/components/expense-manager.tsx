@@ -327,11 +327,14 @@ export default function ExpenseManager() {
             <label>From<input type="date" max={end || undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>
             <label>Through<input type="date" min={start || undefined} value={end} onChange={(event) => setEnd(event.target.value)}/></label>
           </>}
-          {tab === "calendar" && <div className="month-controls" aria-label="Calendar month">
-            <button className="icon-button" aria-label="Previous month" onClick={() => shiftMonth(-1)}><Icon name="previous"/></button>
-            <strong>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(calendarMonth)}</strong>
-            <button className="icon-button" aria-label="Next month" onClick={() => shiftMonth(1)}><Icon name="next"/></button>
-            <button className="button secondary" onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
+          {tab === "calendar" && <div className="month-field">
+            <span>Month</span>
+            <div className="month-controls" aria-label="Calendar month">
+              <button className="icon-button" aria-label="Previous month" onClick={() => shiftMonth(-1)}><Icon name="previous"/></button>
+              <strong>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(calendarMonth)}</strong>
+              <button className="icon-button" aria-label="Next month" onClick={() => shiftMonth(1)}><Icon name="next"/></button>
+              <button className="button secondary" onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
+            </div>
           </div>}
         </section>
         {!range ? <p className="alert" role="alert">Choose valid dates. The end date must be on or after the start date.</p>
