@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Config, Expense } from "../lib/model";
 import { api, message, write } from "./api";
 import { Icon } from "./icon";
+import { DeleteDialog } from "./delete-dialog";
 
 function localDateTime(date: Date) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -23,7 +24,7 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paymentNames, setPaymentNames] = useState(config.payment_types);
-  const [showAllPayments, setShowAllPayments] = useState(Boolean(expense));
+  const [showAllPayments, setShowAllPayments] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const categoryUnavailable = !selected && category !== expense?.category;
   const paymentUnavailable = !config.payment_types.includes(payment) && payment !== expense?.payment_type;
@@ -36,14 +37,14 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
   }, []);
 
   useEffect(() => {
-    if (expense) return;
     const controller = new AbortController();
     api<{ payment_type: string; uses: number }[]>(`expenses?${new URLSearchParams({ account, payment_usage: "true" })}`, { signal: controller.signal })
       .then((usage) => {
         const recent = usage.map(({ payment_type }) => payment_type).filter((name) => config.payment_types.includes(name));
         const cash = config.payment_types.find((name) => name.toLowerCase() === "cash");
-        const popular = Array.from(new Set(recent.slice(0, 4)));
-        if (cash && !popular.includes(cash)) popular.splice(3, popular.length, cash);
+        const popular = Array.from(new Set([cash, expense?.payment_type, ...recent].filter(Boolean) as string[]))
+          .filter((name) => name === cash || config.payment_types.includes(name))
+          .slice(0, 4);
         if (!controller.signal.aborted) setPaymentNames(popular);
       })
       .catch((error) => {
@@ -77,21 +78,7 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
     }
   }
 
-  async function deleteCurrent() {
-    if (!expense || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api(`expenses`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: expense.id }) });
-      onDeleted(expense);
-    } catch (error) {
-      setError(message(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <dialog ref={dialog} aria-labelledby="quick-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+  return <><dialog ref={dialog} aria-labelledby="quick-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
     <form onSubmit={submit} className="quick-form">
       <div className="section-head"><div><p className="eyebrow">{account}</p><h2 id="quick-title">{expense ? "Edit expense" : "Quick add expense"}</h2></div>
         <button type="button" className="icon-button" aria-label={expense ? "Close edit expense" : "Close quick add"} onClick={onClose} disabled={busy}><Icon name="close"/></button>
@@ -121,21 +108,19 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
           {selected && !selected.subcategories.includes(subcategory) && subcategory && <option value={subcategory}>{subcategory} (saved)</option>}
         </select></label>
       </div>
-      <fieldset className="payments"><legend>Payment type</legend>{(showAllPayments ? config.payment_types : paymentNames).map((name) => <label key={name}>
+      <fieldset className="payments"><legend>Payment type</legend>{(showAllPayments
+        ? [...config.payment_types].sort((a, b) => Number(b.toLowerCase() === "cash") - Number(a.toLowerCase() === "cash"))
+        : paymentNames).map((name) => <label key={name}>
         <input type="radio" name="payment" value={name} checked={payment === name} onChange={() => setPayment(name)}/><span>{name}</span>
       </label>)}
       {!config.payment_types.includes(payment) && payment && <label>
         <input type="radio" name="payment" value={payment} checked readOnly/><span>{payment} (saved)</span>
       </label>}
-      {!expense && !showAllPayments && paymentNames.length < config.payment_types.length &&
+      {!showAllPayments && paymentNames.length < config.payment_types.length &&
         <button type="button" className="button secondary payment-more" onClick={() => setShowAllPayments(true)}>See all</button>}
       </fieldset>
       {unavailable && <p className="alert">Add a category and a payment type in Settings before logging expenses.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
-      {expense && confirmDelete && <div className="confirm delete-expense-confirm"><p>Delete this expense permanently?</p><div className="editor-actions">
-        <button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmDelete(false)}>Keep expense</button>
-        <button type="button" className="button danger" disabled={busy} onClick={() => void deleteCurrent()}>{busy ? "Deleting…" : "Delete expense"}</button>
-      </div></div>}
       <div className="expense-submit-actions">
       {expense && !confirmDelete && <button type="button" className="button danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Delete expense</button>}
       <button className="button primary" disabled={busy || unavailable || Number(amount) <= 0 || !date}>
@@ -143,5 +128,7 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
       </button>
       </div>
     </form>
-  </dialog>;
+  </dialog>
+  {expense && confirmDelete && <DeleteDialog expense={expense} onClose={() => setConfirmDelete(false)} onDeleted={onDeleted}/>}
+  </>;
 }

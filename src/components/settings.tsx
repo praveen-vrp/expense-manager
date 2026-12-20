@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Category, Config, ConfigChange, ConfigKey } from "../lib/model";
 import { message } from "./api";
 import { Icon } from "./icon";
+import type { KeyboardEvent, PointerEvent } from "react";
 
 const sections = {
   categories: ["Categories", "Manage categories", "Organize spending into categories and subcategories.", "category"],
@@ -20,6 +21,7 @@ export function Settings({ config, onChange, onSignOut }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dragged, setDragged] = useState<{ kind: "item" | "subcategory"; index: number } | null>(null);
   const [, heading, description, noun] = sections[section];
   const items: (string | Category)[] = config[section];
 
@@ -68,6 +70,40 @@ export function Settings({ config, onChange, onSignOut }: {
     void run(() => onChange({ key: section, action: "move", previous: name, position }), `Moved ${name}.`);
   }
 
+  function reorderItems(from: number, to: number) {
+    const name = typeof items[from] === "string" ? items[from] : items[from].name;
+    if (from !== to) move(name, to);
+    setDragged(null);
+  }
+
+  function reorderDraft(from: number, to: number) {
+    if (!draft || from === to) return setDragged(null);
+    const subcategories = [...draft.subcategories];
+    const [moved] = subcategories.splice(from, 1);
+    subcategories.splice(to, 0, moved);
+    setDraft({ ...draft, subcategories });
+    setDragged(null);
+  }
+
+  function dragEndPointer(event: PointerEvent<HTMLButtonElement>, kind: "item" | "subcategory") {
+    if (!dragged || dragged.kind !== kind) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(`[data-${kind}-index]`);
+    const raw = target?.dataset[`${kind}Index`];
+    if (raw === undefined) return setDragged(null);
+    const to = Number(raw);
+    if (kind === "item") reorderItems(dragged.index, to);
+    else reorderDraft(dragged.index, to);
+  }
+
+  function dragKey(event: KeyboardEvent<HTMLButtonElement>, kind: "item" | "subcategory", index: number) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const length = kind === "item" ? items.length : draft?.subcategories.length ?? 0;
+    const target = Math.max(0, Math.min(length - 1, index + (event.key === "ArrowUp" ? -1 : 1)));
+    if (kind === "item") reorderItems(index, target);
+    else reorderDraft(index, target);
+  }
+
   return <>
     <section className="panel settings">
       <div className="segmented settings-nav" aria-label="Settings section">{keys.map((key) => <button type="button" key={key} aria-pressed={section === key}
@@ -82,23 +118,23 @@ export function Settings({ config, onChange, onSignOut }: {
           <label>Name<input required maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
         </div>
         {section === "categories" && <fieldset className="subcategories"><legend>Subcategories</legend>
-          {draft.subcategories.map((name, index) => <div className="sub-row" key={index}>
-            <button type="button" className="icon-button" aria-label={`Move ${name || `subcategory ${index + 1}`} up`}
-              disabled={busy || index === 0} onClick={() => {
-                const next = [...draft.subcategories];
-                [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                setDraft({ ...draft, subcategories: next });
-              }}>↑</button>
+          {draft.subcategories.map((name, index) => <div className={`sub-row${dragged?.kind === "subcategory" && dragged.index === index ? " dragging" : ""}`}
+            key={index} data-subcategory-index={index}
+          >
+            <button type="button" className="drag-handle" disabled={busy}
+              aria-label={`Drag ${name || `subcategory ${index + 1}`} to reorder. Use arrow keys to move.`}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setDragged({ kind: "subcategory", index });
+              }}
+              onPointerUp={(event) => dragEndPointer(event, "subcategory")}
+              onPointerCancel={() => setDragged(null)}
+              onKeyDown={(event) => dragKey(event, "subcategory", index)}>⋮⋮</button>
             <input aria-label={`Subcategory ${index + 1}`} placeholder="Subcategory name" required maxLength={80} value={name}
               onChange={(event) => setDraft({ ...draft, subcategories: draft.subcategories.map((sub, i) => i === index ? event.target.value : sub) })}/>
             <button type="button" className="icon-button" aria-label={`Remove subcategory ${index + 1}`} disabled={draft.subcategories.length === 1}
               onClick={() => setDraft({ ...draft, subcategories: draft.subcategories.filter((_, i) => i !== index) })}><Icon name="close" size={17}/></button>
-            <button type="button" className="icon-button" aria-label={`Move ${name || `subcategory ${index + 1}`} down`}
-              disabled={busy || index === draft.subcategories.length - 1} onClick={() => {
-                const next = [...draft.subcategories];
-                [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                setDraft({ ...draft, subcategories: next });
-              }}>↓</button>
           </div>)}
           <button type="button" className="button secondary" onClick={() => setDraft({ ...draft, subcategories: [...draft.subcategories, ""] })}><Icon name="plus" size={16}/> Add subcategory</button>
         </fieldset>}
@@ -110,12 +146,22 @@ export function Settings({ config, onChange, onSignOut }: {
       {!items.length && <div className="empty"><strong>No {sections[section][0].toLowerCase()} yet</strong><span>Use the Add button to create one.</span></div>}
       <ul className="settings-list">{items.map((item, index) => {
         const name = typeof item === "string" ? item : item.name;
-        return <li key={name}><div className="setting-row">
+        return <li key={name} data-item-index={index} className={dragged?.kind === "item" && dragged.index === index ? "dragging" : ""}
+        >
+          <div className="setting-row">
+          <button className="drag-handle" type="button" disabled={busy}
+            aria-label={`Drag ${name} to reorder. Use arrow keys to move.`}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setDragged({ kind: "item", index });
+            }}
+            onPointerUp={(event) => dragEndPointer(event, "item")}
+            onPointerCancel={() => setDragged(null)}
+            onKeyDown={(event) => dragKey(event, "item", index)}>⋮⋮</button>
           {typeof item === "object" && <span className="emoji" aria-hidden="true">{item.emoji || "🧾"}</span>}
           <div className="setting-copy"><strong>{name}</strong>{typeof item === "object" && <small>{item.subcategories.join(" · ")}</small>}</div>
           <div className="setting-actions"><button className="button secondary" disabled={busy} aria-label={`Edit ${name}`} onClick={() => edit(item)}>Edit</button>
-            <button className="icon-button" disabled={busy || index === 0} aria-label={`Move ${name} up`} onClick={() => move(name, index - 1)}>↑</button>
-            <button className="icon-button" disabled={busy || index === items.length - 1} aria-label={`Move ${name} down`} onClick={() => move(name, index + 1)}>↓</button>
             {section !== "account_types" && <button className="button danger" disabled={busy} aria-label={`Delete ${name}`} onClick={() => { setDraft(null); setRemove(name); setError(""); setNotice(""); }}>Delete</button>}
           </div>
         </div>{remove === name && <div className="confirm"><p>Delete <strong>{name}</strong>? Existing expenses and their analytics will be kept.</p>
