@@ -18,7 +18,7 @@ type Tab = typeof tabs[number];
 const titles = { dashboard: "Dashboard", expenses: "Spend list", calendar: "Calendar", charts: "Charts", settings: "Settings" };
 const headlines = { dashboard: "Spending overview", expenses: "Your expenses", calendar: "Monthly calendar", charts: "Spending charts", settings: "Workspace settings" };
 function Brand() {
-  return <div className="brand"><span className="brand-icon"><Icon name="wallet"/></span><span>Expense <br/>Manager</span></div>;
+  return <div className="brand"><span className="brand-icon" aria-hidden="true">💵</span><span>Expense <br/>Manager</span></div>;
 }
 
 function SignIn({ onLogin }: { onLogin: () => void }) {
