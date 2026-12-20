@@ -7,14 +7,17 @@ import { Icon } from "./icon";
 import { Insights, SpendList } from "./insights";
 import { QuickEntry } from "./quick-entry";
 import { Settings } from "./settings";
+import { ExpenseCalendar, calendarRange } from "./calendar";
+import { SpendDialog } from "./spend-dialog";
 
-const tabs = ["dashboard", "expenses", "settings"] as const;
+const tabs = ["dashboard", "expenses", "calendar", "settings"] as const;
 type Tab = typeof tabs[number];
-const titles = { dashboard: "Dashboard", expenses: "Spend list", settings: "Settings" };
-const headlines = { dashboard: "Spending overview", expenses: "Your expenses", settings: "Workspace settings" };
+const titles = { dashboard: "Dashboard", expenses: "Spend list", calendar: "Calendar", settings: "Settings" };
+const headlines = { dashboard: "Spending overview", expenses: "Your expenses", calendar: "Monthly calendar", settings: "Workspace settings" };
 const descriptions = {
   dashboard: "See where your money goes, one expense at a time.",
   expenses: "A daily timeline of what you spent and how you paid.",
+  calendar: "See daily spending and open any date for details.",
   settings: "Make this workspace work the way you spend.",
 };
 
@@ -71,9 +74,12 @@ export default function ExpenseManager() {
   const [revision, setRevision] = useState(0);
   const [quick, setQuick] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
+  const [initialDate, setInitialDate] = useState<string | undefined>();
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [spendPopup, setSpendPopup] = useState<{ title: string; expenses: Expense[]; day?: string } | null>(null);
   const [notice, setNotice] = useState("");
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
-  const range = dateRange(filter, start, end);
+  const range = tab === "calendar" ? calendarRange(calendarMonth) : dateRange(filter, start, end);
   const query = loadState === "ready" && tab !== "settings" && range && account
     ? new URLSearchParams({ account, ...range }).toString() : "";
   const resultKey = query ? `${revision}:${query}` : "";
@@ -142,6 +148,7 @@ export default function ExpenseManager() {
   function saved(expense: Expense) {
     setQuick(false);
     setEditing(null);
+    setInitialDate(undefined);
     setRevision((count) => count + 1);
     const inRange = range && expense.date >= range.from && expense.date < range.to;
     setNotice(`${money(paise(expense.amount))} saved to ${expense.account_type}.${inRange ? "" : " It’s outside the selected date range."}`);
@@ -149,8 +156,22 @@ export default function ExpenseManager() {
 
   function editExpense(expense: Expense) {
     setEditing(expense);
+    setInitialDate(undefined);
     setQuick(true);
     setNotice("");
+  }
+
+  function openAdd(date?: string) {
+    setEditing(null);
+    setInitialDate(date);
+    setSpendPopup(null);
+    setQuick(true);
+    setNotice("");
+  }
+
+  function shiftMonth(delta: number) {
+    setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + delta, 1));
+    setSpendPopup(null);
   }
 
   if (loadState === "locked") return <SignIn onLogin={reload}/>;
@@ -176,40 +197,52 @@ export default function ExpenseManager() {
       <div className="mobile-brand"><Brand/></div>
       <header className="page-head">
         <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1><p>{descriptions[tab]}</p></div>
-        {tab !== "settings" && <button className="button primary add-expense" onClick={() => { setEditing(null); setQuick(true); setNotice(""); }}><Icon name="plus"/> Add expense</button>}
+        {tab !== "settings" && <button className="button primary add-expense" onClick={() => openAdd()}><Icon name="plus"/> Add expense</button>}
       </header>
       {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}/> : <>
         <section className="panel filters" aria-label="Expense filters">
           <label>Account<select value={account} onChange={(event) => { setChosenAccount(event.target.value); setNotice(""); }}>
             {config.account_types.map((name) => <option key={name}>{name}</option>)}
           </select></label>
-          <label>Date range<select value={filter} onChange={(event) => {
+          {tab !== "calendar" && <label>Date range<select value={filter} onChange={(event) => {
             const value = event.target.value;
             if (Object.hasOwn(filters, value)) setFilter(value as Filter);
             if (value === "custom" && !start && !end) { const today = localDate(new Date()); setStart(today); setEnd(today); }
-          }}>{Object.entries(filters).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
-          {filter === "custom" && <>
+          }}>{Object.entries(filters).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>}
+          {tab !== "calendar" && filter === "custom" && <>
             <label>From<input type="date" max={end || undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>
             <label>Through<input type="date" min={start || undefined} value={end} onChange={(event) => setEnd(event.target.value)}/></label>
           </>}
+          {tab === "calendar" && <div className="month-controls" aria-label="Calendar month">
+            <button className="icon-button" aria-label="Previous month" onClick={() => shiftMonth(-1)}><Icon name="previous"/></button>
+            <strong>{new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(calendarMonth)}</strong>
+            <button className="icon-button" aria-label="Next month" onClick={() => shiftMonth(1)}><Icon name="next"/></button>
+            <button className="button secondary" onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
+          </div>}
         </section>
         {notice && <p className="notice" role="status">{notice}</p>}
         {!range ? <p className="alert" role="alert">Choose valid dates. The end date must be on or after the start date.</p>
           : !result ? <section className="panel empty" role="status">Loading expenses…</section>
           : result.error ? <section className="panel empty"><p role="alert">{result.error}</p><button className="button secondary" onClick={() => setRevision((count) => count + 1)}>Try again</button></section>
           : <>
-            <section className="summary-card">
+            {tab !== "calendar" && <section className="summary-card">
               <div><p className="eyebrow">TOTAL SPENT</p><strong>{money(total)}</strong><p>{account} <span aria-hidden="true">·</span> {period}</p></div>
               <div className="summary-count"><Icon name="wallet" size={21}/><span>{expenses.length} {expenses.length === 1 ? "expense" : "expenses"}</span></div>
-            </section>
-            {tab === "dashboard" ? <Insights key={query} expenses={expenses} config={config} onEdit={editExpense}/> : <section className="panel activity">
+            </section>}
+            {tab === "dashboard" ? <Insights key={query} expenses={expenses} config={config}
+              onSelect={(title, selected) => setSpendPopup({ title, expenses: selected })}/> :
+              tab === "calendar" ? <ExpenseCalendar month={calendarMonth} expenses={expenses}
+                onDay={(day, daily) => setSpendPopup({ title: new Intl.DateTimeFormat("en-IN", { dateStyle: "long" }).format(new Date(`${day}T12:00:00`)), expenses: daily, day })}/> :
+              <section className="panel activity">
               <header className="section-head"><div><p className="eyebrow">ACTIVITY</p><h2>Spend list</h2></div><Icon name="calendar"/></header>
               <SpendList expenses={expenses} config={config} onEdit={editExpense}/>
             </section>}
           </>}
       </>}
-      {quick && <QuickEntry config={config} account={account} expense={editing ?? undefined}
-        onClose={() => { setQuick(false); setEditing(null); }} onSaved={saved}/>}
+      {spendPopup && <SpendDialog title={spendPopup.title} expenses={spendPopup.expenses} config={config}
+        onClose={() => setSpendPopup(null)} onEdit={editExpense} onAdd={spendPopup.day ? () => openAdd(spendPopup.day) : undefined}/>}
+      {quick && <QuickEntry config={config} account={account} expense={editing ?? undefined} initialDate={initialDate}
+        onClose={() => { setQuick(false); setEditing(null); setInitialDate(undefined); }} onSaved={saved}/>}
     </main>
   </div>;
 }

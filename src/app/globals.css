@@ -99,12 +99,32 @@ label input:not([type="radio"]), label select, .sub-row input {
 .day h3 { font-size: inherit; }
 .day li, .setting-row { display: flex; align-items: center; gap: .7rem; padding: .67rem .8rem; min-width: 0; }
 .day li + li, .settings-list li + li { border-top: 1px solid var(--line); }
+.day li { padding: 0; }
+.expense-row { display: flex; align-items: center; gap: .7rem; width: 100%; min-width: 0; padding: .67rem .8rem; border: 0; background: transparent; color: inherit; text-align: left; }
+.expense-row:hover { background: #f4f7f0; }
 .emoji { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 11px; background: #eff2e9; font-size: 1.1rem; }
 .expense-copy, .setting-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .expense-copy small, .setting-copy small, .expense-amount small { display: block; margin-top: .17rem; }
 .expense-copy p { margin-top: .2rem; font-size: .83rem; }
 .expense-amount { text-align: right; white-space: nowrap; }
-.expense-edit { min-height: 30px; padding: .26rem .55rem; margin-top: .35rem; font-size: .75rem; }
+.spend-dialog { width: min(calc(100% - 1.5rem), 650px); }
+.spend-dialog-body { display: grid; gap: .8rem; padding: 1.1rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.month-controls { display: flex; align-items: center; justify-content: flex-end; gap: .55rem; grid-column: span 2; }
+.month-controls strong { flex: 1; text-align: center; }
+.calendar-panel { min-width: 0; }
+.calendar-total { color: var(--green); font-size: 1.2rem; font-weight: 750; }
+.calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar-weekdays { margin-top: 1rem; padding: .45rem 0; color: var(--muted); font-size: .74rem; text-align: center; font-weight: 750; }
+.calendar-grid { gap: .35rem; }
+.calendar-day { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; min-width: 0; min-height: 88px; padding: .45rem; border: 1px solid var(--line); border-radius: 10px; background: #f8faf5; color: var(--ink); text-align: left; overflow: hidden; }
+.calendar-day:hover:not(:disabled) { border-color: #83a07f; background: var(--pale); }
+.calendar-day.outside { opacity: .38; background: transparent; }
+.calendar-day.today { border: 2px solid #6b8e72; padding: calc(.45rem - 1px); }
+.calendar-date { font-weight: 750; }
+.calendar-day strong { max-width: 100%; color: var(--green); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; }
+.calendar-day small { max-width: 100%; font-size: .65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-help { margin-top: .65rem; font-size: .8rem; text-align: center; }
 
 .settings, .quick-form { display: grid; gap: 1rem; }
 .settings-nav { justify-self: start; }
@@ -151,7 +171,7 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .mobile-brand br { display: none; }
   .sidebar { position: fixed; inset: auto 0 0; z-index: 2; height: auto; padding: .3rem .45rem calc(.3rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); }
   .sidebar > .brand, .sidebar-note { display: none; }
-  .sidebar nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sidebar nav button { flex-direction: column; justify-content: center; gap: .22rem; font-size: .73rem; padding: .35rem; }
   .content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
@@ -167,4 +187,11 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .setting-row { flex-wrap: wrap; padding-inline: .55rem; }
   .setting-actions { margin-left: auto; }
   .optional-fields { grid-template-columns: minmax(0, 1fr); }
+  .calendar-grid { gap: .15rem; }
+  .calendar-day { min-height: 72px; padding: .3rem; border-radius: 7px; }
+  .calendar-day.today { padding: calc(.3rem - 1px); }
+  .calendar-day strong { font-size: .62rem; }
+  .calendar-day small { font-size: .55rem; }
+  .calendar-weekdays { font-size: .65rem; }
+  .month-controls { grid-column: 1 / -1; }
 }

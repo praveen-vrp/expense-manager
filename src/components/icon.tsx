@@ -10,6 +10,8 @@ const paths: Record<string, ReactNode> = {
   wallet: <><path d="M19 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7"/><path d="M21 13h-4a2 2 0 0 0 0 4h4"/></>,
   chart: <path d="M4 4v16h16M9 15v-3m5 3V8m5 7V5"/>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></>,
+  previous: <path d="m15 18-6-6 6-6"/>,
+  next: <path d="m9 18 6-6-6-6"/>,
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

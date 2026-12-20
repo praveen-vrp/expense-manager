@@ -8,8 +8,8 @@ function localDateTime(date: Date) {
   return local.toISOString().slice(0, 16);
 }
 
-export function QuickEntry({ config, account, expense, onClose, onSaved }: {
-  config: Config; account: string; expense?: Expense; onClose: () => void; onSaved: (expense: Expense) => void;
+export function QuickEntry({ config, account, expense, initialDate, onClose, onSaved }: {
+  config: Config; account: string; expense?: Expense; initialDate?: string; onClose: () => void; onSaved: (expense: Expense) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [amount, setAmount] = useState(expense?.amount.toFixed(2) ?? "");
@@ -17,7 +17,7 @@ export function QuickEntry({ config, account, expense, onClose, onSaved }: {
   const selected = config.categories.find(({ name }) => name === category);
   const [subcategory, setSubcategory] = useState(expense?.sub_category ?? selected?.subcategories[0] ?? "");
   const [payment, setPayment] = useState(expense?.payment_type ?? config.payment_types[0] ?? "");
-  const [date, setDate] = useState(localDateTime(expense ? new Date(expense.date) : new Date()));
+  const [date, setDate] = useState(localDateTime(expense ? new Date(expense.date) : initialDate ? new Date(`${initialDate}T${new Date().toTimeString().slice(0, 5)}`) : new Date()));
   const [note, setNote] = useState(expense?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
