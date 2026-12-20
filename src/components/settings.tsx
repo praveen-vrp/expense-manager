@@ -3,6 +3,8 @@ import type { Category, Config, ConfigChange, ConfigKey } from "../lib/model";
 import { message } from "./api";
 import { Icon } from "./icon";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { money, paise } from "../lib/model";
+import type { ExpenseMutation } from "./offline";
 
 const sections = {
   categories: ["Categories", "Manage categories", "Organize spending into categories and subcategories.", "category"],
@@ -12,8 +14,9 @@ const sections = {
 const keys = ["categories", "payment_types", "account_types"] as const;
 type Draft = { previous: string | null; name: string; emoji: string; subcategories: string[] };
 
-export function Settings({ config, onChange, onSignOut }: {
+export function Settings({ config, onChange, onSignOut, mutations, syncing, onRemoveMutation }: {
   config: Config; onChange: (change: ConfigChange) => Promise<void>; onSignOut: () => Promise<void>;
+  mutations: ExpenseMutation[]; syncing: boolean; onRemoveMutation: (key: string) => Promise<void>;
 }) {
   const [section, setSection] = useState<ConfigKey>("categories");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -22,6 +25,7 @@ export function Settings({ config, onChange, onSignOut }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dragged, setDragged] = useState<{ kind: "item" | "subcategory"; index: number } | null>(null);
+  const [removeMutation, setRemoveMutation] = useState<string | null>(null);
   const [orders, setOrders] = useState<Record<ConfigKey, (string | Category)[]>>(() => ({
     categories: config.categories, payment_types: config.payment_types, account_types: config.account_types,
   }));
@@ -206,6 +210,43 @@ export function Settings({ config, onChange, onSignOut }: {
             <button className="button danger" disabled={busy} onClick={() => deleteItem(name)}>{busy ? "Deleting…" : "Confirm deletion"}</button></div>
         </div>}</li>;
       })}</ul>
+    </section>
+    <section className="panel sync-queue">
+      <div className="section-head">
+        <div><h2>Pending sync changes</h2><p>Review or discard changes saved on this device but not yet uploaded.</p></div>
+        <span className="queue-count">{mutations.length}</span>
+      </div>
+      {!mutations.length ? <div className="empty queue-empty"><strong>No pending changes</strong><span>Your local queue is clear.</span></div> :
+        <ul className="queue-list">{mutations.map((mutation) => {
+          const expense = mutation.optimistic;
+          const action = mutation.cancelled ? "Cancelled addition" : mutation.method === "POST" ? "Add expense"
+            : mutation.method === "PATCH" ? "Update expense" : "Delete expense";
+          return <li key={mutation.key}>
+            <div className="queue-copy">
+              <div className="queue-title"><strong>{action}</strong><small>{new Date(expense.date).toLocaleString("en-IN")}</small></div>
+              <p>{expense.sub_category} · {expense.category} · {expense.payment_type}</p>
+              <p>{money(paise(expense.amount))}{expense.note ? ` · ${expense.note}` : ""}</p>
+              {mutation.error && <p className="queue-error">{mutation.error}</p>}
+              <details><summary>View queued data</summary><pre>{JSON.stringify({
+                method: mutation.method,
+                ...mutation.body,
+              }, null, 2)}</pre></details>
+            </div>
+            {removeMutation === mutation.key ? <div className="queue-confirm">
+              <p>Discard this local change? It will not be uploaded.</p>
+              <button className="button secondary" disabled={busy || syncing} onClick={() => setRemoveMutation(null)}>Keep</button>
+              <button className="button danger" disabled={busy || syncing} onClick={() => {
+                setBusy(true);
+                void onRemoveMutation(mutation.key)
+                  .then(() => { setRemoveMutation(null); setNotice("Pending local change discarded."); })
+                  .catch((error) => setError(message(error)))
+                  .finally(() => setBusy(false));
+              }}>Discard change</button>
+            </div> : <button className="button danger" disabled={busy || syncing} onClick={() => setRemoveMutation(mutation.key)}>
+              {syncing ? "Syncing…" : "Remove"}
+            </button>}
+          </li>;
+        })}</ul>}
     </section>
     <section className="panel signout"><div><h2>Workspace access</h2><p>Sign out on shared devices.</p></div>
       <button className="button secondary" disabled={busy} onClick={() => void run(onSignOut, "")}>Sign out</button>

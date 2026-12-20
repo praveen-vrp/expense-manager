@@ -10,7 +10,7 @@ import { Settings } from "./settings";
 import { ExpenseCalendar, calendarRange } from "./calendar";
 import { SpendDialog } from "./spend-dialog";
 import { DeleteDialog } from "./delete-dialog";
-import { cachedValue, cacheValue, enqueueExpense, mergeQueued, queuedMutations, subscribeSync, syncQueue, type ExpenseMutation } from "./offline";
+import { cachedValue, cacheValue, enqueueExpense, mergeQueued, queuedMutations, removeQueued, subscribeSync, syncQueue, type ExpenseMutation } from "./offline";
 import { Charts, chartMonthFilters, chartTypes, type ChartMonths, type ChartType } from "./charts";
 
 const tabs = ["dashboard", "expenses", "calendar", "charts", "settings"] as const;
@@ -187,6 +187,12 @@ export default function ExpenseManager() {
     setNotice("");
   }
 
+  async function discardMutation(key: string) {
+    const pending = await removeQueued(key);
+    setMutations(pending);
+    setRevision((count) => count + 1);
+  }
+
   async function update(change: ConfigChange) {
     const next = await api<Config>("config", write("PATCH", change));
     if (change.key === "account_types" && change.action === "save" && change.previous === account && typeof change.value === "string") {
@@ -300,7 +306,8 @@ export default function ExpenseManager() {
           {tab !== "settings" && <button className="button primary add-expense" onClick={() => openAdd()}><Icon name="plus"/> Add expense</button>}
         </div>
       </header>
-      {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}/> : <>
+      {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}
+        mutations={mutations} syncing={syncing} onRemoveMutation={discardMutation}/> : <>
         <section className="panel filters" aria-label="Expense filters">
           <label>Account<select value={account} onChange={(event) => { setChosenAccount(event.target.value); setNotice(""); }}>
             {config.account_types.map((name) => <option key={name}>{name}</option>)}

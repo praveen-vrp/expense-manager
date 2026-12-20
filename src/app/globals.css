@@ -187,6 +187,19 @@ label input:not([type="radio"]), label select, .sub-row input {
 .settings, .quick-form { display: grid; gap: 1rem; }
 .settings-nav { justify-self: start; }
 .settings-list { border: 1px solid var(--line); border-radius: 13px; }
+.sync-queue { display: grid; gap: .8rem; }
+.queue-count { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--pale); color: var(--green); font-weight: 750; }
+.queue-empty { min-height: 100px; }
+.queue-list { display: grid; gap: .55rem; }
+.queue-list > li { display: flex; align-items: center; gap: .7rem; padding: .75rem; border: 1px solid var(--line); border-radius: 12px; }
+.queue-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.queue-title { display: flex; justify-content: space-between; gap: .5rem; }
+.queue-copy p { margin-top: .16rem; font-size: .82rem; }
+.queue-error { color: #8a482f; }
+.queue-copy summary { margin-top: .35rem; color: var(--green); font-size: .78rem; cursor: pointer; }
+.queue-copy pre { max-width: 100%; margin: .35rem 0 0; padding: .55rem; overflow: auto; border-radius: 8px; background: #f1f5ed; color: var(--muted); font-size: .7rem; white-space: pre-wrap; word-break: break-word; }
+.queue-confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; max-width: 220px; }
+.queue-confirm p { flex-basis: 100%; font-size: .78rem; }
 .order-save-bar { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; padding: .65rem; border: 1px solid #c9d8c5; border-radius: 11px; background: #edf5e9; }
 .order-save-bar p { flex: 1; font-size: .84rem; }
 .setting-actions, .editor-actions { display: flex; gap: .4rem; }
@@ -242,6 +255,8 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .sync-toast { right: .75rem; bottom: calc(4.75rem + env(safe-area-inset-bottom)); max-width: calc(100vw - 1.5rem); }
   .inline-delete { display: none; }
   .setting-actions { flex-direction: column; }
+  .queue-list > li { align-items: stretch; flex-direction: column; }
+  .queue-list > li > .button { align-self: flex-end; }
   .setting-actions .button { width: 100%; }
 }
 @media (max-width: 480px) {

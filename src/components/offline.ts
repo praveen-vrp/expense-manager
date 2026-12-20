@@ -212,6 +212,19 @@ export function syncQueue(force = false) {
         if (!(await removeMutationVersion(mutation.key, (await currentMutation(mutation.key))?.version ?? mutation.version ?? 0))) continue;
         synced += 1;
       } catch (error) {
+        if (error instanceof ApiError && error.status === 400 && mutation.method === "PATCH" &&
+          String(mutation.body.id).startsWith("local:") && !mutation.body.request_key) {
+          await remove(queueStore, mutation.key);
+          latestError = "Skipped an outdated local update that could not be matched to a cloud expense.";
+          synced += 1;
+          continue;
+        }
+        if (error instanceof ApiError && error.status === 404 && mutation.method !== "POST") {
+          await remove(queueStore, mutation.key);
+          latestError = "Skipped an update because that expense was already deleted.";
+          synced += 1;
+          continue;
+        }
         if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 &&
           error.status !== 425 && error.status !== 429) {
           await put(queueStore, { ...mutation, error: error.message });
