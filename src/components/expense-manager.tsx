@@ -91,6 +91,12 @@ export default function ExpenseManager() {
   const result = results?.key === resultKey ? results : null;
 
   useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3600);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
     const controller = new AbortController();
     api<Config>("config", { signal: controller.signal }).then((nextConfig) => {
       if (controller.signal.aborted) return;
@@ -307,7 +313,6 @@ export default function ExpenseManager() {
             <button className="button secondary" onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button>
           </div>}
         </section>
-        {notice && <p className="notice" role="status">{notice}</p>}
         {!range ? <p className="alert" role="alert">Choose valid dates. The end date must be on or after the start date.</p>
           : !result ? <section className="panel empty" role="status">Loading expenses…</section>
           : result.error ? <section className="panel empty"><p role="alert">{result.error}</p><button className="button secondary" onClick={() => setRevision((count) => count + 1)}>Try again</button></section>
@@ -331,6 +336,7 @@ export default function ExpenseManager() {
       {quick && <QuickEntry config={config} account={account} expense={editing ?? undefined} initialDate={initialDate}
         onClose={() => { setQuick(false); setEditing(null); setInitialDate(undefined); }} onSaved={saved} onDeleted={deleted}/>}
       {deleteTarget && <DeleteDialog expense={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={deleted}/>}
+      {notice && <div className="sync-toast" role="status" aria-live="polite"><span className="sync-toast-dot"/>{notice}</div>}
     </main>
   </div>;
 }
