@@ -82,7 +82,7 @@ label input:not([type="radio"]), label select, .sub-row input {
   .sync-toast { animation: none; }
 }
 .brand { display: flex; align-items: center; gap: .65rem; font-weight: 780; font-size: .97rem; line-height: 1.05; }
-.brand-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--green); font-size: 1.25rem; }
+.brand-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--green); color: #f2f6eb; }
 
 .app-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100dvh; }
 .sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2.2rem; background: #eef1e8; border-right: 1px solid var(--line); padding: 1.65rem 1rem; }
