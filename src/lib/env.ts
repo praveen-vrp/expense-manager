@@ -1,6 +1,8 @@
 import "server-only";
+import { postgresConnectionString } from "./postgres.ts";
+import { ConfigurationError } from "./config-error.ts";
 
-export class ConfigurationError extends Error {}
+export { ConfigurationError } from "./config-error.ts";
 
 function required(name: "POSTGRES_URL" | "APP_PASSWORD") {
   const value = process.env[name];
@@ -10,7 +12,7 @@ function required(name: "POSTGRES_URL" | "APP_PASSWORD") {
 
 export const env = {
   get postgresUrl() {
-    return required("POSTGRES_URL");
+    return postgresConnectionString(required("POSTGRES_URL"));
   },
   get password() {
     const password = required("APP_PASSWORD");

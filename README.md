@@ -11,7 +11,7 @@ A private, responsive expense tracker with a keypad for quick entry, interactive
 ## Deploy on Vercel
 
 1. Import the repository as a Next.js project. Use Node.js 22 or 24.
-2. Under **Settings → Environment Variables**, configure the two variables from [`.env.example`](.env.example). Use the **Supabase transaction pooler** connection string for `POSTGRES_URL` (usually port `6543`), with `sslmode=verify-full`. The database role must be able to create and alter the two app tables. Use a different database for Preview if it should not share production data.
+2. Under **Settings → Environment Variables**, configure the two variables from [`.env.example`](.env.example). Use the **Supabase transaction pooler** connection string for `POSTGRES_URL` (usually port `6543`), with `sslmode=require`. The database role must be able to create and alter the two app tables. Use a different database for Preview if it should not share production data.
 3. Deploy, open the site, and sign in. The first authenticated load initializes the database. No Supabase public, service-role, or JWT key is needed.
 
 When deploying to another Vercel project, set those same two variables for that project; no source changes are required. Do not commit `.env.local`. Rotate any database password or privileged Supabase key that was previously pasted into a chat or otherwise exposed. Changing `APP_PASSWORD` and redeploying invalidates existing sessions. For a publicly reachable deployment, consider Vercel Deployment Protection or rate limiting the sign-in endpoint in addition to using a strong password.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dateRange, filters, summarize } from "../src/lib/model.ts";
+import { postgresConnectionString } from "../src/lib/postgres.ts";
 
 test("date presets use local boundaries across a month and year rollover", () => {
   process.env.TZ = "Asia/Kolkata";
@@ -39,4 +40,19 @@ test("analytics group stored labels and sum fractional INR in paise", () => {
   ];
   assert.deepEqual(summarize(expenses, "category"), [{ name: "Food", total: 1233 }, { name: "Retired category", total: 30 }]);
   assert.deepEqual(summarize(expenses, "payment_type"), [{ name: "Cash", total: 1253 }, { name: "Retired payment", total: 10 }]);
+});
+
+test("PostgreSQL require mode remains TLS-encrypted with libpq compatibility", () => {
+  const connection = postgresConnectionString("postgresql://postgres:secret@pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x");
+  const url = new URL(connection);
+  assert.equal(url.searchParams.get("sslmode"), "require");
+  assert.equal(url.searchParams.get("uselibpqcompat"), "true");
+  assert.equal(url.searchParams.get("supa"), "base-pooler.x");
+});
+
+test("PostgreSQL verify-full and explicit compatibility choices are preserved", () => {
+  const strict = postgresConnectionString("postgres://postgres@db.example.com/postgres?sslmode=verify-full");
+  assert.equal(new URL(strict).searchParams.has("uselibpqcompat"), false);
+  const chosen = postgresConnectionString("postgres://postgres@db.example.com/postgres?sslmode=require&uselibpqcompat=false");
+  assert.equal(new URL(chosen).searchParams.get("uselibpqcompat"), "false");
 });
