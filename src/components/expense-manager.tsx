@@ -87,6 +87,7 @@ export default function ExpenseManager() {
   const [syncing, setSyncing] = useState(false);
   const [chartType, setChartType] = useState<ChartType>("category");
   const [chartMonths, setChartMonths] = useState<ChartMonths>(6);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
   const activeChart = chartTypes.find(({ value }) => value === chartType)!;
   const range = tab === "calendar" ? calendarRange(calendarMonth)
@@ -219,6 +220,14 @@ export default function ExpenseManager() {
     setQuick(false);
     setEditing(null);
     setInitialDate(undefined);
+    if (initialDate && tab === "calendar") {
+      const nextExpenses = mergeQueued(result?.expenses ?? [], pending, account, range?.from ?? "", range?.to ?? "");
+      setSpendPopup({
+        title: new Intl.DateTimeFormat("en-IN", { dateStyle: "long" }).format(new Date(`${initialDate}T12:00:00`)),
+        expenses: nextExpenses.filter((entry) => localDate(new Date(entry.date)) === initialDate),
+        day: initialDate,
+      });
+    }
     const inRange = range && expense.date >= range.from && expense.date < range.to;
     setNotice(`${money(paise(expense.amount))} saved on this device.${navigator.onLine ? " Syncing in the background." : " It will sync when you’re online."}${inRange ? "" : " It’s outside the selected date range."}`);
     void syncQueue();
@@ -282,9 +291,11 @@ export default function ExpenseManager() {
     : filter === "custom" ? "Custom range" : filters[filter];
 
   return <div className="app-shell">
-    <aside className="sidebar">
+    <aside className={`sidebar${sidebarExpanded ? " expanded" : " collapsed"}`}>
       <Brand/>
-      <nav aria-label="Main navigation">{tabs.map((name) => <button key={name} onClick={() => nav(name)} aria-current={tab === name ? "page" : undefined}>
+      <button className="icon-button mobile-sidebar-toggle" aria-label={sidebarExpanded ? "Collapse navigation" : "Expand navigation"}
+        aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)}><Icon name={sidebarExpanded ? "previous" : "menu"}/></button>
+      <nav aria-label="Main navigation">{tabs.map((name) => <button key={name} title={titles[name]} onClick={() => { nav(name); setSidebarExpanded(false); }} aria-current={tab === name ? "page" : undefined}>
         <Icon name={name}/><span>{titles[name]}</span>
       </button>)}</nav>
       <p className="sidebar-note"><span/> PRIVATE WORKSPACE</p>

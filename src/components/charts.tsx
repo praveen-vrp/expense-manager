@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { localDate, money, paise, type Config, type Expense } from "../lib/model";
 
 export type ChartType = "category" | "payment" | "monthlyCompare" | "monthlyTrend";
@@ -42,14 +43,16 @@ function EmptyChart() {
   return <div className="empty"><strong>No spending to chart</strong><span>Select another account or date range.</span></div>;
 }
 
-function ChartLegend({ names }: { names: string[] }) {
-  return <div className="bar-legend">{names.map((name, index) => <span key={name}>
+function ChartLegend({ names, hidden, onToggle }: { names: string[]; hidden: Set<string>; onToggle: (name: string) => void }) {
+  return <div className="bar-legend" aria-label="Chart legend">{names.map((name, index) => <button type="button" key={name}
+    className={hidden.has(name) ? "legend-hidden" : ""} aria-pressed={!hidden.has(name)} onClick={() => onToggle(name)}>
     <i style={{ background: colors[index % colors.length] }}/>{name}
-  </span>)}</div>;
+  </button>)}</div>;
 }
 
-function CategoryBars({ expenses, onSelect }: {
-  expenses: Expense[]; onSelect: (title: string, expenses: Expense[]) => void;
+function CategoryBars({ expenses, legendNames, hidden, onToggle, onSelect }: {
+  expenses: Expense[]; legendNames: string[]; hidden: Set<string>; onToggle: (name: string) => void;
+  onSelect: (title: string, expenses: Expense[]) => void;
 }) {
   const categories = new Map<string, Map<string, number>>();
   for (const expense of expenses) {
@@ -59,10 +62,10 @@ function CategoryBars({ expenses, onSelect }: {
   }
   const bars = [...categories].map(([name, items]) => ({ name, items: [...items], total: [...items.values()].reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.total - a.total);
-  const subNames = [...new Set(bars.flatMap(({ items }) => items.map(([name]) => name)))];
+  const subNames = legendNames;
   const max = Math.max(...bars.map(({ total }) => total), 1);
   const width = Math.max(720, bars.length * 115 + 110), left = 72, top = 20, chartHeight = 250, bottom = 58;
-  if (!bars.length) return <EmptyChart/>;
+  if (!bars.length) return <><EmptyChart/><ChartLegend names={subNames} hidden={hidden} onToggle={onToggle}/></>;
   return <>
     <div className="chart-scroll"><svg className="bar-chart" width={width} height={top + chartHeight + bottom} viewBox={`0 0 ${width} ${top + chartHeight + bottom}`} aria-label="Category spending stacked by subcategory">
       <Axis max={max} left={left} top={top} chartHeight={chartHeight} width={width}/>
@@ -86,20 +89,21 @@ function CategoryBars({ expenses, onSelect }: {
           <text className="bar-label" x={x + barWidth / 2} y={top + chartHeight + 20} textAnchor="middle">{name}</text>
         </g>;
       })}
-    </svg></div><ChartLegend names={subNames}/>
+    </svg></div><ChartLegend names={subNames} hidden={hidden} onToggle={onToggle}/>
   </>;
 }
 
-function PaymentBars({ expenses, onSelect }: {
-  expenses: Expense[]; onSelect: (title: string, expenses: Expense[]) => void;
+function PaymentBars({ expenses, legendNames, hidden, onToggle, onSelect }: {
+  expenses: Expense[]; legendNames: string[]; hidden: Set<string>; onToggle: (name: string) => void;
+  onSelect: (title: string, expenses: Expense[]) => void;
 }) {
   const groups = new Map<string, number>();
   for (const expense of expenses) groups.set(expense.payment_type, (groups.get(expense.payment_type) ?? 0) + paise(expense.amount));
   const bars = [...groups].sort((a, b) => b[1] - a[1]);
   const max = Math.max(...bars.map(([, amount]) => amount), 1);
   const width = Math.max(620, bars.length * 130 + 110), left = 72, top = 20, chartHeight = 250, bottom = 50;
-  if (!bars.length) return <EmptyChart/>;
-  return <div className="chart-scroll"><svg className="bar-chart" width={width} height={top + chartHeight + bottom} viewBox={`0 0 ${width} ${top + chartHeight + bottom}`} aria-label="Spending by payment type">
+  if (!bars.length) return <><EmptyChart/><ChartLegend names={legendNames} hidden={hidden} onToggle={onToggle}/></>;
+  return <><div className="chart-scroll"><svg className="bar-chart" width={width} height={top + chartHeight + bottom} viewBox={`0 0 ${width} ${top + chartHeight + bottom}`} aria-label="Spending by payment type">
     <Axis max={max} left={left} top={top} chartHeight={chartHeight} width={width}/>
     {bars.map(([name, amount], index) => {
       const band = (width - left - 15) / bars.length, barWidth = Math.min(72, band * .58);
@@ -112,11 +116,12 @@ function PaymentBars({ expenses, onSelect }: {
         <text className="bar-label" x={x + barWidth / 2} y={top + chartHeight + 20} textAnchor="middle">{name}</text>
       </g>;
     })}
-  </svg></div>;
+  </svg></div><ChartLegend names={legendNames} hidden={hidden} onToggle={onToggle}/></>;
 }
 
-function MonthBars({ expenses, monthsCount, onSelect }: {
-  expenses: Expense[]; monthsCount: number; onSelect: (title: string, expenses: Expense[]) => void;
+function MonthBars({ expenses, monthsCount, legendNames, hidden, onToggle, onSelect }: {
+  expenses: Expense[]; monthsCount: number; legendNames: string[]; hidden: Set<string>;
+  onToggle: (name: string) => void; onSelect: (title: string, expenses: Expense[]) => void;
 }) {
   const categories = [...new Set(expenses.map(({ category }) => category))];
   const months = new Map<string, Expense[]>();
@@ -157,12 +162,13 @@ function MonthBars({ expenses, monthsCount, onSelect }: {
           <text className="bar-label" x={x + barWidth / 2} y={top + chartHeight + 20} textAnchor="middle">{shortMonth.format(new Date(`${key}-01T12:00:00`))}</text>
         </g>;
       })}
-    </svg></div><ChartLegend names={categories}/>
+    </svg></div><ChartLegend names={legendNames} hidden={hidden} onToggle={onToggle}/>
   </>;
 }
 
-function MonthTrends({ expenses, monthsCount, onSelect }: {
-  expenses: Expense[]; monthsCount: number; onSelect: (title: string, expenses: Expense[]) => void;
+function MonthTrends({ expenses, monthsCount, legendNames, hidden, onToggle, onSelect }: {
+  expenses: Expense[]; monthsCount: number; legendNames: string[]; hidden: Set<string>;
+  onToggle: (name: string) => void; onSelect: (title: string, expenses: Expense[]) => void;
 }) {
   const byMonth = new Map<string, Map<number, Expense[]>>();
   for (const expense of expenses) {
@@ -217,7 +223,7 @@ function MonthTrends({ expenses, monthsCount, onSelect }: {
           })}
         </g>;
       })}
-    </svg></div><ChartLegend names={months.map(([key]) => shortMonth.format(new Date(`${key}-01T12:00:00`)))}/>
+    </svg></div><ChartLegend names={legendNames} hidden={hidden} onToggle={onToggle}/>
   </>;
 }
 
@@ -225,14 +231,40 @@ export function Charts({ type, expenses, config, monthsCount, onSelect }: {
   type: ChartType; expenses: Expense[]; config: Config; monthsCount: number;
   onSelect: (title: string, expenses: Expense[]) => void;
 }) {
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  useEffect(() => setHidden(new Set()), [type, monthsCount]);
   const label = chartTypes.find(({ value }) => value === type)?.label ?? "Chart";
+  const monthNames = Array.from({ length: monthsCount }, (_, index) => {
+    const date = new Date(new Date().getFullYear(), new Date().getMonth() - monthsCount + index + 1, 1);
+    return shortMonth.format(date);
+  });
+  const legendNames = type === "category"
+    ? [...new Set(expenses.map(({ sub_category }) => sub_category))]
+    : type === "payment"
+      ? [...new Set(expenses.map(({ payment_type }) => payment_type))]
+      : type === "monthlyCompare"
+        ? [...new Set(expenses.map(({ category }) => category))]
+        : monthNames;
+  const visibleExpenses = expenses.filter((expense) => {
+    const name = type === "category" ? expense.sub_category
+      : type === "payment" ? expense.payment_type
+        : type === "monthlyCompare" ? expense.category
+          : shortMonth.format(new Date(expense.date));
+    return !hidden.has(name);
+  });
+  const toggle = (name: string) => setHidden((current) => {
+    const next = new Set(current);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    return next;
+  });
   return <section className="panel chart-panel">
     <header className="section-head"><div><p className="eyebrow">SPENDING CHARTS</p><h2>{label}</h2></div>
-      <span className="chart-total">{money(expenses.reduce((sum, expense) => sum + paise(expense.amount), 0))}</span></header>
+      <span className="chart-total">{money(visibleExpenses.reduce((sum, expense) => sum + paise(expense.amount), 0))}</span></header>
     <p className="chart-hint">Select a bar, segment, or point to view its expenses.</p>
-    {type === "category" && <CategoryBars expenses={expenses} onSelect={onSelect}/>}
-    {type === "payment" && <PaymentBars expenses={expenses} onSelect={onSelect}/>}
-    {type === "monthlyCompare" && <MonthBars expenses={expenses} monthsCount={monthsCount} onSelect={onSelect}/>}
-    {type === "monthlyTrend" && <MonthTrends expenses={expenses} monthsCount={monthsCount} onSelect={onSelect}/>}
+    {type === "category" && <CategoryBars expenses={visibleExpenses} legendNames={legendNames} hidden={hidden} onToggle={toggle} onSelect={onSelect}/>}
+    {type === "payment" && <PaymentBars expenses={visibleExpenses} legendNames={legendNames} hidden={hidden} onToggle={toggle} onSelect={onSelect}/>}
+    {type === "monthlyCompare" && <MonthBars expenses={visibleExpenses} monthsCount={monthsCount} legendNames={legendNames} hidden={hidden} onToggle={toggle} onSelect={onSelect}/>}
+    {type === "monthlyTrend" && <MonthTrends expenses={visibleExpenses} monthsCount={monthsCount} legendNames={legendNames} hidden={hidden} onToggle={toggle} onSelect={onSelect}/>}
   </section>;
 }

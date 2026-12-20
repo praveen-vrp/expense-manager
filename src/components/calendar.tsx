@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { localDate, money, paise, type Expense } from "../lib/model";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -13,6 +13,7 @@ export function calendarRange(month: Date) {
 export function ExpenseCalendar({ month, expenses, onDay }: {
   month: Date; expenses: Expense[]; onDay: (date: string, expenses: Expense[]) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const byDay = useMemo(() => {
     const entries = new Map<string, Expense[]>();
     for (const expense of expenses) {
@@ -30,8 +31,16 @@ export function ExpenseCalendar({ month, expenses, onDay }: {
   });
   const today = localDate(new Date());
 
-  return <section className="panel calendar-panel">
-    <header className="section-head"><div><p className="eyebrow">MONTHLY VIEW</p><h2>{monthLabel.format(month)}</h2></div><span className="calendar-total">{money(expenses.reduce((sum, entry) => sum + paise(entry.amount), 0))}</span></header>
+  return <section className={`panel calendar-panel${expanded ? " calendar-expanded" : ""}`}>
+    <header className="section-head">
+      <div><p className="eyebrow">MONTHLY VIEW</p><h2>{monthLabel.format(month)}</h2></div>
+      <div className="calendar-header-actions">
+        <span className="calendar-total">{money(expenses.reduce((sum, entry) => sum + paise(entry.amount), 0))}</span>
+        <button className="button secondary calendar-expand" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? "Exit full view" : "Full view"}
+        </button>
+      </div>
+    </header>
     <div className="calendar-weekdays">{weekdays.map((day) => <span key={day}>{day}</span>)}</div>
     <div className="calendar-grid">{cells.map(({ day, key, inMonth }) => {
       const daily = byDay.get(key) ?? [];

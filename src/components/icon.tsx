@@ -13,6 +13,7 @@ const paths: Record<string, ReactNode> = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></>,
   previous: <path d="m15 18-6-6 6-6"/>,
   next: <path d="m9 18 6-6-6-6"/>,
+  menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
