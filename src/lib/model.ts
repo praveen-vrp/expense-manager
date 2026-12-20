@@ -8,7 +8,8 @@ export type ConfigKey = keyof Config;
 export type ConfigChange =
   | { key: ConfigKey; action: "save"; previous: string | null; value: Category | string }
   | { key: Exclude<ConfigKey, "account_types">; action: "delete"; previous: string }
-  | { key: ConfigKey; action: "move"; previous: string; position: number };
+  | { key: ConfigKey; action: "move"; previous: string; position: number }
+  | { key: ConfigKey; action: "reorder"; order: string[] };
 
 export type Expense = {
   id: string;
@@ -41,7 +42,9 @@ export const defaults: Config = {
 export const filters = {
   today: "Today", yesterday: "Yesterday", thisWeek: "Current week", lastWeek: "Last week",
   thisMonth: "Current month", lastMonth: "Last month", thisYear: "Current year",
-  lastYear: "Last year", custom: "Custom dates",
+  lastYear: "Last year", last30Days: "Last 30 days", last60Days: "Last 60 days",
+  last90Days: "Last 90 days", last3Months: "Last 3 months", last6Months: "Last 6 months",
+  thisQuarter: "Current quarter", lastQuarter: "Last quarter", custom: "Custom dates",
 } as const;
 export type Filter = keyof typeof filters;
 export type DateRange = { from: string; to: string };
@@ -54,6 +57,8 @@ export function localDate(date: Date): string {
 export function dateRange(filter: Filter, start: string, end: string, now = new Date()): DateRange | null {
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
   const monday = d - ((now.getDay() + 6) % 7);
+  const rollingEnd = new Date(y, m, d + 1);
+  const quarterStart = Math.floor(m / 3) * 3;
   const dates: Record<Exclude<Filter, "custom">, [Date, Date]> = {
     today: [new Date(y, m, d), new Date(y, m, d + 1)],
     yesterday: [new Date(y, m, d - 1), new Date(y, m, d)],
@@ -63,6 +68,13 @@ export function dateRange(filter: Filter, start: string, end: string, now = new 
     lastMonth: [new Date(y, m - 1, 1), new Date(y, m, 1)],
     thisYear: [new Date(y, 0, 1), new Date(y + 1, 0, 1)],
     lastYear: [new Date(y - 1, 0, 1), new Date(y, 0, 1)],
+    last30Days: [new Date(y, m, d - 29), rollingEnd],
+    last60Days: [new Date(y, m, d - 59), rollingEnd],
+    last90Days: [new Date(y, m, d - 89), rollingEnd],
+    last3Months: [new Date(y, m - 2, 1), rollingEnd],
+    last6Months: [new Date(y, m - 5, 1), rollingEnd],
+    thisQuarter: [new Date(y, quarterStart, 1), new Date(y, quarterStart + 3, 1)],
+    lastQuarter: [new Date(y, quarterStart - 3, 1), new Date(y, quarterStart, 1)],
   };
   if (filter !== "custom") {
     const [from, to] = dates[filter];

@@ -10,6 +10,7 @@ import { Settings } from "./settings";
 import { ExpenseCalendar, calendarRange } from "./calendar";
 import { SpendDialog } from "./spend-dialog";
 import { DeleteDialog } from "./delete-dialog";
+import { cachedValue, cacheValue, enqueueExpense, mergeQueued, queuedMutations, subscribeSync, syncQueue, type ExpenseMutation } from "./offline";
 
 const tabs = ["dashboard", "expenses", "calendar", "settings"] as const;
 type Tab = typeof tabs[number];
@@ -80,6 +81,8 @@ export default function ExpenseManager() {
   const [spendPopup, setSpendPopup] = useState<{ title: string; expenses: Expense[]; day?: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
+  const [mutations, setMutations] = useState<ExpenseMutation[]>([]);
+  const [syncing, setSyncing] = useState(false);
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
   const range = tab === "calendar" ? calendarRange(calendarMonth) : dateRange(filter, start, end);
   const query = loadState === "ready" && tab !== "settings" && range && account
@@ -92,11 +95,22 @@ export default function ExpenseManager() {
     api<Config>("config", { signal: controller.signal }).then((nextConfig) => {
       if (controller.signal.aborted) return;
       setConfig(nextConfig);
+      void cacheValue("config", nextConfig);
       setLoadState("ready");
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.status === 401) {
         setLoadState("locked");
+      } else if (!navigator.onLine || error instanceof TypeError) {
+        void cachedValue<Config>("config").then((cached) => {
+          if (!cached) {
+            setLoadError("No offline copy is available yet. Connect once to open this workspace.");
+            setLoadState("error");
+          } else {
+            setConfig(cached);
+            setLoadState("ready");
+          }
+        });
       } else {
         setLoadError(message(error));
         setLoadState("error");
@@ -108,15 +122,54 @@ export default function ExpenseManager() {
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
+    void cachedValue<Expense[]>(`expenses:${query}`).then((cached) => {
+      if (cached && !controller.signal.aborted) setResults({ key: resultKey, expenses: cached, error: "" });
+    });
     api<Expense[]>(`expenses?${query}`, { signal: controller.signal }).then((expenses) => {
-      if (!controller.signal.aborted) setResults({ key: resultKey, expenses, error: "" });
+      if (!controller.signal.aborted) {
+        setResults({ key: resultKey, expenses, error: "" });
+        void cacheValue(`expenses:${query}`, expenses);
+      }
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.status === 401) setLoadState("locked");
-      else setResults({ key: resultKey, expenses: [], error: message(error) });
+      else if (!navigator.onLine || error instanceof TypeError) {
+        void cachedValue<Expense[]>(`expenses:${query}`).then((cached) => {
+          if (!controller.signal.aborted) setResults({ key: resultKey, expenses: cached ?? [], error: cached ? "" : "No offline copy is available for this date range." });
+        });
+      } else setResults({ key: resultKey, expenses: [], error: message(error) });
     });
     return () => controller.abort();
   }, [query, resultKey]);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.warn("Offline app caching is unavailable.", error);
+      });
+    }
+    let alive = true;
+    void queuedMutations().then((items) => { if (alive) setMutations(items); });
+    const stop = subscribeSync(({ syncing: active, message: syncMessage, synced }) => {
+      setSyncing(active);
+      if (syncMessage) setNotice(syncMessage);
+      else if (synced) setNotice(`${synced} ${synced === 1 ? "change" : "changes"} synced successfully.`);
+      void queuedMutations().then((items) => { if (alive) setMutations(items); });
+      if (synced) setRevision((count) => count + 1);
+    });
+    const online = () => { void syncQueue(); };
+    const retry = window.setInterval(() => {
+      if (navigator.onLine) void syncQueue();
+    }, 15_000);
+    window.addEventListener("online", online);
+    void syncQueue();
+    return () => {
+      alive = false;
+      stop();
+      window.clearInterval(retry);
+      window.removeEventListener("online", online);
+    };
+  }, []);
 
   function reload() {
     setLoadState("loading");
@@ -147,13 +200,15 @@ export default function ExpenseManager() {
     setLoadState("locked");
   }
 
-  function saved(expense: Expense) {
+  async function saved(expense: Expense, method: "POST" | "PATCH", body: Record<string, unknown>) {
+    const pending = await enqueueExpense(method, body, expense);
+    setMutations(pending);
     setQuick(false);
     setEditing(null);
     setInitialDate(undefined);
-    setRevision((count) => count + 1);
     const inRange = range && expense.date >= range.from && expense.date < range.to;
-    setNotice(`${money(paise(expense.amount))} saved to ${expense.account_type}.${inRange ? "" : " It’s outside the selected date range."}`);
+    setNotice(`${money(paise(expense.amount))} saved on this device.${navigator.onLine ? " Syncing in the background." : " It will sync when you’re online."}${inRange ? "" : " It’s outside the selected date range."}`);
+    void syncQueue();
   }
 
   function editExpense(expense: Expense) {
@@ -163,13 +218,15 @@ export default function ExpenseManager() {
     setNotice("");
   }
 
-  function deleted(expense: Expense) {
+  async function deleted(expense: Expense) {
+    const pending = await enqueueExpense("DELETE", { id: expense.id }, expense);
+    setMutations(pending);
     setQuick(false);
     setEditing(null);
     setInitialDate(undefined);
     setDeleteTarget(null);
-    setRevision((count) => count + 1);
-    setNotice(`${money(paise(expense.amount))} ${expense.sub_category} expense deleted.`);
+    setNotice(`${money(paise(expense.amount))} ${expense.sub_category} expense removed from this device.${navigator.onLine ? " Syncing in the background." : " It will sync when you’re online."}`);
+    void syncQueue();
   }
 
   function openAdd(date?: string) {
@@ -185,6 +242,20 @@ export default function ExpenseManager() {
     setSpendPopup(null);
   }
 
+  async function manualSync() {
+    const { pending } = await syncQueue(true);
+    if (!navigator.onLine) return;
+    try {
+      const next = await api<Config>("config");
+      setConfig(next);
+      void cacheValue("config", next);
+      setRevision((count) => count + 1);
+      if (!pending) setNotice("Expenses and settings are up to date.");
+    } catch (error) {
+      setNotice(message(error));
+    }
+  }
+
   if (loadState === "locked") return <SignIn onLogin={reload}/>;
   if (loadState !== "ready" || !config) return <div className="signin"><main className="panel">
     <Brand/>
@@ -192,7 +263,7 @@ export default function ExpenseManager() {
       : <p role="status">Opening your workspace…</p>}
   </main></div>;
 
-  const expenses = result?.expenses ?? [];
+  const expenses = range ? mergeQueued(result?.expenses ?? [], mutations, account, range.from, range.to) : [];
   const total = expenses.reduce((sum, expense) => sum + paise(expense.amount), 0);
   const period = filter === "custom" ? "Custom range" : filters[filter];
 
@@ -208,7 +279,12 @@ export default function ExpenseManager() {
       <div className="mobile-brand"><Brand/></div>
       <header className="page-head">
         <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1><p>{descriptions[tab]}</p></div>
-        {tab !== "settings" && <button className="button primary add-expense" onClick={() => openAdd()}><Icon name="plus"/> Add expense</button>}
+        <div className="page-actions">
+          <button className="button secondary sync-button" disabled={syncing} onClick={() => void manualSync()}>
+            {syncing ? "Syncing…" : mutations.length ? `Sync ${mutations.length} pending` : "Sync"}
+          </button>
+          {tab !== "settings" && <button className="button primary add-expense" onClick={() => openAdd()}><Icon name="plus"/> Add expense</button>}
+        </div>
       </header>
       {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}/> : <>
         <section className="panel filters" aria-label="Expense filters">

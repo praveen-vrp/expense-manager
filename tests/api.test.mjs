@@ -41,10 +41,13 @@ test("authenticated API initializes settings and preserves retired labels and ac
   await update("categories", "save", null, { name: category, emoji: "🧾", subcategories: ["Original", "Other"] });
   await update("payment_types", "save", null, payment);
   await update("account_types", "save", null, account);
-  const entry = { amount: "10.25", category, sub_category: "Original", payment_type: payment, account_type: account, date: "2026-04-04T18:30:00.000Z", note: "Keep this" };
+  const request_key = crypto.randomUUID();
+  const entry = { amount: "10.25", category, sub_category: "Original", payment_type: payment, account_type: account, date: "2026-04-04T18:30:00.000Z", note: "Keep this", request_key };
   const { result: created } = await request("expenses", 201, { method: "POST", body: entry });
   assert.equal(created.amount, 10.25);
   assert.equal(created.date, entry.date);
+  const { result: retried } = await request("expenses", 201, { method: "POST", body: entry });
+  assert.equal(retried.id, created.id, "Retries with the same request key must not duplicate an expense.");
   await update("categories", "save", category, { name: category, emoji: "🧾", subcategories: ["Other"] });
   await request("expenses", 409, { method: "POST", body: entry });
   await update("categories", "delete", category);

@@ -21,6 +21,14 @@ export function configChange(body: Record<string, unknown>): ConfigChange {
     }
     return { key, action, previous: label(previous, "Name"), position: body.position };
   }
+  if (action === "reorder") {
+    if (!Array.isArray(body.order) || body.order.length === 0 || body.order.some((item) => typeof item !== "string")) {
+      throw new HttpError(400, "Provide the complete setting order.");
+    }
+    const order = body.order.map((item) => label(item, "Name"));
+    if (new Set(order).size !== order.length) throw new HttpError(400, "Setting names must be unique.");
+    return { key, action, order };
+  }
   if (action !== "save") throw new HttpError(400, "Unsupported settings action.");
   const oldName = previous === null ? null : label(previous, "Previous name");
   if (key !== "categories") return { key, action, previous: oldName, value: label(value, "Name") };
@@ -64,9 +72,18 @@ export function expenseId(value: unknown) {
   if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
     throw new HttpError(400, "Choose a valid expense to update.");
   }
+
   try {
     return BigInt(value);
   } catch {
     throw new HttpError(400, "Choose a valid expense to update.");
   }
+}
+
+export function requestKey(value: unknown) {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new HttpError(400, "Choose a valid request key.");
+  }
+  return value.toLowerCase();
 }

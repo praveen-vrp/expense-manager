@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Category, Config, ConfigChange, ConfigKey } from "../lib/model";
 import { message } from "./api";
 import { Icon } from "./icon";
@@ -22,8 +22,22 @@ export function Settings({ config, onChange, onSignOut }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dragged, setDragged] = useState<{ kind: "item" | "subcategory"; index: number } | null>(null);
+  const [orders, setOrders] = useState<Record<ConfigKey, (string | Category)[]>>(() => ({
+    categories: config.categories, payment_types: config.payment_types, account_types: config.account_types,
+  }));
+  const [orderDirty, setOrderDirty] = useState<Record<ConfigKey, boolean>>({
+    categories: false, payment_types: false, account_types: false,
+  });
   const [, heading, description, noun] = sections[section];
-  const items: (string | Category)[] = config[section];
+  const items = orders[section];
+
+  useEffect(() => {
+    setOrders((current) => ({
+      categories: orderDirty.categories ? current.categories : config.categories,
+      payment_types: orderDirty.payment_types ? current.payment_types : config.payment_types,
+      account_types: orderDirty.account_types ? current.account_types : config.account_types,
+    }));
+  }, [config, orderDirty]);
 
   function edit(item?: string | Category) {
     const name = typeof item === "string" ? item : item?.name ?? "";
@@ -67,7 +81,22 @@ export function Settings({ config, onChange, onSignOut }: {
   }
 
   function move(name: string, position: number) {
-    void run(() => onChange({ key: section, action: "move", previous: name, position }), `Moved ${name}.`);
+    const from = items.findIndex((item) => (typeof item === "string" ? item : item.name) === name);
+    if (from < 0 || from === position) return;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(position, 0, moved);
+    setOrders({ ...orders, [section]: next });
+    setOrderDirty({ ...orderDirty, [section]: true });
+  }
+
+  function saveOrder() {
+    const order = items.map((item) => typeof item === "string" ? item : item.name);
+    const key = section;
+    void run(async () => {
+      await onChange({ key, action: "reorder", order });
+      setOrderDirty((dirty) => ({ ...dirty, [key]: false }));
+    }, "Order saved.");
   }
 
   function reorderItems(from: number, to: number) {
@@ -143,6 +172,14 @@ export function Settings({ config, onChange, onSignOut }: {
       </form>}
       {error && <p className="alert" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {orderDirty[section] && <div className="order-save-bar">
+        <p>Reordering stays on this device until you save.</p>
+        <button type="button" className="button primary" disabled={busy} onClick={saveOrder}>{busy ? "Saving…" : "Save order"}</button>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => {
+          setOrders({ ...orders, [section]: config[section] });
+          setOrderDirty({ ...orderDirty, [section]: false });
+        }}>Discard</button>
+      </div>}
       {!items.length && <div className="empty"><strong>No {sections[section][0].toLowerCase()} yet</strong><span>Use the Add button to create one.</span></div>}
       <ul className="settings-list">{items.map((item, index) => {
         const name = typeof item === "string" ? item : item.name;

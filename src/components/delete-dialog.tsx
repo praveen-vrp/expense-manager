@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { Expense } from "../lib/model";
-import { api, message } from "./api";
+import { message } from "./api";
 import { Icon } from "./icon";
 
 export function DeleteDialog({ expense, onClose, onDeleted }: {
-  expense: Expense; onClose: () => void; onDeleted: (expense: Expense) => void;
+  expense: Expense; onClose: () => void; onDeleted: (expense: Expense) => Promise<void> | void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -20,10 +20,8 @@ export function DeleteDialog({ expense, onClose, onDeleted }: {
     setBusy(true);
     setError("");
     try {
-      await api("expenses", {
-        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: expense.id }),
-      });
-      onDeleted(expense);
+      await onDeleted(expense);
+      onClose();
     } catch (error) {
       setError(message(error));
     } finally {

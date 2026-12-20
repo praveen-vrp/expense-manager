@@ -15,6 +15,13 @@ test("date presets use local boundaries across a month and year rollover", () =>
     lastMonth: ["2025-12-01", "2026-01-01"],
     thisYear: ["2026-01-01", "2027-01-01"],
     lastYear: ["2025-01-01", "2026-01-01"],
+    last30Days: ["2025-12-06", "2026-01-05"],
+    last60Days: ["2025-11-06", "2026-01-05"],
+    last90Days: ["2025-10-07", "2026-01-05"],
+    last3Months: ["2025-11-01", "2026-01-05"],
+    last6Months: ["2025-08-01", "2026-01-05"],
+    thisQuarter: ["2026-01-01", "2026-04-01"],
+    lastQuarter: ["2025-10-01", "2026-01-01"],
     custom: ["2025-12-31", "2026-01-02"],
   };
   for (const filter of Object.keys(filters)) {

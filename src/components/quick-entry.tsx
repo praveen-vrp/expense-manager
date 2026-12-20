@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Config, Expense } from "../lib/model";
-import { api, message, write } from "./api";
+import { api, message } from "./api";
 import { Icon } from "./icon";
 import { DeleteDialog } from "./delete-dialog";
+import { localExpenseId } from "./offline";
 
 function localDateTime(date: Date) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -11,7 +12,8 @@ function localDateTime(date: Date) {
 
 export function QuickEntry({ config, account, expense, initialDate, onClose, onSaved, onDeleted }: {
   config: Config; account: string; expense?: Expense; initialDate?: string; onClose: () => void;
-  onSaved: (expense: Expense) => void; onDeleted: (expense: Expense) => void;
+  onSaved: (expense: Expense, method: "POST" | "PATCH", body: Record<string, unknown>) => Promise<void>;
+  onDeleted: (expense: Expense) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [amount, setAmount] = useState(expense?.amount.toFixed(2) ?? "");
@@ -64,13 +66,18 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
     setError("");
     setBusy(true);
     try {
-      const saved = await api<Expense>("expenses", write(expense ? "PATCH" : "POST", {
-        ...(expense ? { id: expense.id } : {}),
+      const id = expense?.id ?? localExpenseId();
+      const body: Record<string, unknown> = {
+        ...(expense ? { id } : { request_key: crypto.randomUUID() }),
         amount: amount.endsWith(".") ? amount.slice(0, -1) : amount,
         category, sub_category: subcategory, payment_type: payment, account_type: account,
         note, date: new Date(date).toISOString(),
-      }));
-      onSaved(saved);
+      };
+      const optimistic: Expense = {
+        id, amount: Number(body.amount), category, sub_category: subcategory,
+        payment_type: payment, account_type: account, note, date: String(body.date),
+      };
+      await onSaved(optimistic, expense ? "PATCH" : "POST", body);
     } catch (error) {
       setError(message(error));
     } finally {

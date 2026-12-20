@@ -56,10 +56,13 @@ function initialize() {
         account_type text NOT NULL,
         payment_type text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now(),
-        updated_at timestamptz NOT NULL DEFAULT now()
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        request_key uuid
       );
+      ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS request_key uuid;
       CREATE UNIQUE INDEX IF NOT EXISTS expense_manager_config_key_idx ON public.config (key);
       CREATE INDEX IF NOT EXISTS expense_manager_account_date_idx ON public.expenses (account_type, date DESC, id DESC);
+      CREATE UNIQUE INDEX IF NOT EXISTS expense_manager_request_key_idx ON public.expenses (request_key) WHERE request_key IS NOT NULL;
       ALTER TABLE public.config ENABLE ROW LEVEL SECURITY;
       ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
       SELECT id, date, amount, category, sub_category, note, account_type, payment_type, created_at, updated_at
@@ -120,10 +123,17 @@ export async function updateConfig(change: ConfigChange) {
       : (isLabels(value) ? value : null);
     if (!items) throw new ConfigurationError("Invalid stored expense configuration. Check the config JSON values.");
     const nameOf = (item: string | Category) => typeof item === "string" ? item : item.name;
-    const index = items.findIndex((item) => nameOf(item) === change.previous);
-    if (change.previous !== null && index === -1) throw new HttpError(409, "This item changed. Reload settings and try again.");
-    const next: (Category | string)[] = [...items];
-    if (change.action === "delete") {
+    const index = "previous" in change ? items.findIndex((item) => nameOf(item) === change.previous) : -1;
+    if ("previous" in change && change.previous !== null && index === -1) throw new HttpError(409, "This item changed. Reload settings and try again.");
+    let next: (Category | string)[] = [...items];
+    if (change.action === "reorder") {
+      const current = new Set(items.map(nameOf));
+      if (change.order.length !== items.length || change.order.some((name) => !current.has(name))) {
+        throw new HttpError(409, "The settings changed. Reload and arrange them again.");
+      }
+      const byName = new Map(items.map((item) => [nameOf(item), item]));
+      next = change.order.map((name) => byName.get(name)!);
+    } else if (change.action === "delete") {
       next.splice(index, 1);
     } else if (change.action === "move") {
       if (index === -1 || change.position >= items.length) throw new HttpError(400, "Choose a valid position.");
@@ -161,7 +171,7 @@ export async function listExpenses(account: string, from: Date, to: Date) {
   return rows.map(expense);
 }
 
-export async function addExpense(input: ReturnType<typeof newExpense>) {
+export async function addExpense(input: ReturnType<typeof newExpense>, requestKey?: string) {
   await initialize();
   return transaction(async (client) => {
     const config = await readConfig(client, true);
@@ -171,9 +181,12 @@ export async function addExpense(input: ReturnType<typeof newExpense>) {
       throw new HttpError(409, "An expense option is no longer available. Reload and select it again.");
     }
     const { rows: [row] } = await client.query<ExpenseRow>(
-      `INSERT INTO public.expenses (date, amount, category, sub_category, note, account_type, payment_type)
-       VALUES (COALESCE($1::timestamptz, now()), $2, $3, $4, $5, $6, $7) RETURNING ${expenseFields}`,
-      [input.date, input.amount, input.category, input.sub_category, input.note, input.account_type, input.payment_type],
+      `INSERT INTO public.expenses (date, amount, category, sub_category, note, account_type, payment_type, request_key)
+       VALUES (COALESCE($1::timestamptz, now()), $2, $3, $4, $5, $6, $7, $8::uuid)
+       ON CONFLICT (request_key) WHERE request_key IS NOT NULL
+       DO UPDATE SET request_key = public.expenses.request_key
+       RETURNING ${expenseFields}`,
+      [input.date, input.amount, input.category, input.sub_category, input.note, input.account_type, input.payment_type, requestKey ?? null],
     );
     return expense(row);
   });
