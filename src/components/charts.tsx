@@ -177,8 +177,10 @@ function MonthTrends({ expenses, monthsCount, onSelect }: {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   });
   const months = keys.map((key) => [key, byMonth.get(key) ?? new Map<number, Expense[]>()] as const);
-  const daily = months.flatMap(([, days]) => [...days.values()].flat().map((expense) => paise(expense.amount)));
-  const max = Math.max(...daily, 1);
+  const totals = months.map(([, days]) =>
+    [...days.values()].flat().reduce((sum, expense) => sum + paise(expense.amount), 0)
+  );
+  const max = Math.max(...totals, 1);
   const width = 900, left = 72, top = 20, chartHeight = 265, bottom = 58, plotWidth = width - left - 18;
   if (!months.length) return <EmptyChart/>;
   return <>
@@ -190,16 +192,25 @@ function MonthTrends({ expenses, monthsCount, onSelect }: {
         return <text key={day} className="bar-label" x={x} y={top + chartHeight + 22} textAnchor="middle">{day}</text>;
       })}
       {months.map(([key, days], monthIndex) => {
+        let runningTotal = 0;
         const points = Array.from({ length: 31 }, (_, index) => {
           const entries = days.get(index + 1) ?? [];
-          const amount = entries.reduce((sum, entry) => sum + paise(entry.amount), 0);
-          return { x: left + index / 30 * plotWidth, y: top + chartHeight - amount / max * chartHeight, amount, entries, day: index + 1 };
+          const dailyAmount = entries.reduce((sum, entry) => sum + paise(entry.amount), 0);
+          runningTotal += dailyAmount;
+          return {
+            x: left + index / 30 * plotWidth,
+            y: top + chartHeight - runningTotal / max * chartHeight,
+            amount: runningTotal,
+            dailyAmount,
+            entries,
+            day: index + 1,
+          };
         });
         const label = shortMonth.format(new Date(`${key}-01T12:00:00`));
         return <g key={key}>
           <polyline points={points.map(({ x, y }) => `${x},${y}`).join(" ")}
             fill="none" stroke={colors[monthIndex % colors.length]} strokeWidth="3" strokeLinejoin="round"/>
-          {points.filter(({ amount }) => amount > 0).map(({ x, y, amount, entries, day }) => {
+          {points.filter(({ dailyAmount }) => dailyAmount > 0).map(({ x, y, amount, entries, day }) => {
             const select = () => onSelect(`${label} · ${day}`, entries);
             return <circle key={day} cx={x} cy={y} r="4.5" fill={colors[monthIndex % colors.length]} className="chart-target"
               role="button" tabIndex={0} aria-label={`${label}, day ${day}: ${money(amount)}`} onClick={select} onKeyDown={(event) => keyDown(event, select)}/>;
