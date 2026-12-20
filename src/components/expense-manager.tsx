@@ -70,6 +70,7 @@ export default function ExpenseManager() {
   const [results, setResults] = useState<Results | null>(null);
   const [revision, setRevision] = useState(0);
   const [quick, setQuick] = useState(false);
+  const [editing, setEditing] = useState<Expense | null>(null);
   const [notice, setNotice] = useState("");
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
   const range = dateRange(filter, start, end);
@@ -140,9 +141,16 @@ export default function ExpenseManager() {
 
   function saved(expense: Expense) {
     setQuick(false);
+    setEditing(null);
     setRevision((count) => count + 1);
     const inRange = range && expense.date >= range.from && expense.date < range.to;
     setNotice(`${money(paise(expense.amount))} saved to ${expense.account_type}.${inRange ? "" : " It’s outside the selected date range."}`);
+  }
+
+  function editExpense(expense: Expense) {
+    setEditing(expense);
+    setQuick(true);
+    setNotice("");
   }
 
   if (loadState === "locked") return <SignIn onLogin={reload}/>;
@@ -168,7 +176,7 @@ export default function ExpenseManager() {
       <div className="mobile-brand"><Brand/></div>
       <header className="page-head">
         <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1><p>{descriptions[tab]}</p></div>
-        {tab !== "settings" && <button className="button primary add-expense" onClick={() => { setQuick(true); setNotice(""); }}><Icon name="plus"/> Add expense</button>}
+        {tab !== "settings" && <button className="button primary add-expense" onClick={() => { setEditing(null); setQuick(true); setNotice(""); }}><Icon name="plus"/> Add expense</button>}
       </header>
       {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}/> : <>
         <section className="panel filters" aria-label="Expense filters">
@@ -194,13 +202,14 @@ export default function ExpenseManager() {
               <div><p className="eyebrow">TOTAL SPENT</p><strong>{money(total)}</strong><p>{account} <span aria-hidden="true">·</span> {period}</p></div>
               <div className="summary-count"><Icon name="wallet" size={21}/><span>{expenses.length} {expenses.length === 1 ? "expense" : "expenses"}</span></div>
             </section>
-            {tab === "dashboard" ? <Insights key={query} expenses={expenses} config={config}/> : <section className="panel activity">
+            {tab === "dashboard" ? <Insights key={query} expenses={expenses} config={config} onEdit={editExpense}/> : <section className="panel activity">
               <header className="section-head"><div><p className="eyebrow">ACTIVITY</p><h2>Spend list</h2></div><Icon name="calendar"/></header>
-              <SpendList expenses={expenses} config={config}/>
+              <SpendList expenses={expenses} config={config} onEdit={editExpense}/>
             </section>}
           </>}
       </>}
-      {quick && <QuickEntry config={config} account={account} onClose={() => setQuick(false)} onSaved={saved}/>}
+      {quick && <QuickEntry config={config} account={account} expense={editing ?? undefined}
+        onClose={() => { setQuick(false); setEditing(null); }} onSaved={saved}/>}
     </main>
   </div>;
 }

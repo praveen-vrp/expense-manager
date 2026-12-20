@@ -1,6 +1,6 @@
-import { addExpense, listExpenses } from "../../../lib/db";
+import { addExpense, listExpenses, updateExpense } from "../../../lib/db";
 import { HttpError, jsonBody, requireSession, respond } from "../../../lib/http";
-import { newExpense, timestamp } from "../../../lib/input";
+import { expenseId, newExpense, timestamp } from "../../../lib/input";
 
 export function GET(request: Request) {
   return respond(async () => {
@@ -19,4 +19,12 @@ export function POST(request: Request) {
     await requireSession();
     return addExpense(newExpense(await jsonBody(request)));
   }, 201);
+}
+
+export function PATCH(request: Request) {
+  return respond(async () => {
+    await requireSession();
+    const body = await jsonBody(request);
+    return updateExpense(expenseId(body.id), newExpense(body));
+  });
 }

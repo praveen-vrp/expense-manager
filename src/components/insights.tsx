@@ -10,7 +10,7 @@ function emoji(config: Config, category: string) {
   return config.categories.find(({ name }) => name === category)?.emoji || "🧾";
 }
 
-export function SpendList({ expenses, config }: { expenses: Expense[]; config: Config }) {
+export function SpendList({ expenses, config, onEdit }: { expenses: Expense[]; config: Config; onEdit?: (expense: Expense) => void }) {
   const days = new Map<string, Expense[]>();
   for (const expense of expenses) {
     const day = localDate(new Date(expense.date));
@@ -25,13 +25,15 @@ export function SpendList({ expenses, config }: { expenses: Expense[]; config: C
       <ul>{entries.map((entry) => <li key={entry.id}>
         <span className="emoji" aria-hidden="true">{emoji(config, entry.category)}</span>
         <div className="expense-copy"><strong>{entry.sub_category}</strong><small>{entry.category} · {entry.payment_type}</small>{entry.note && <p>{entry.note}</p>}</div>
-        <div className="expense-amount"><strong>{money(paise(entry.amount))}</strong><small>{timeLabel.format(new Date(entry.date))}</small></div>
+        <div className="expense-amount"><strong>{money(paise(entry.amount))}</strong><small>{timeLabel.format(new Date(entry.date))}</small>
+          {onEdit && <button className="button secondary expense-edit" onClick={() => onEdit(entry)} aria-label={`Edit ${entry.sub_category} expense`}>Edit</button>}
+        </div>
       </li>)}</ul>
     </section>
   )}</div>;
 }
 
-export function Insights({ expenses, config }: { expenses: Expense[]; config: Config }) {
+export function Insights({ expenses, config, onEdit }: { expenses: Expense[]; config: Config; onEdit?: (expense: Expense) => void }) {
   const [field, setField] = useState<"category" | "payment_type">("category");
   const [selected, setSelected] = useState<string | null>(null);
   const groups = summarize(expenses, field);
@@ -81,7 +83,7 @@ export function Insights({ expenses, config }: { expenses: Expense[]; config: Co
     </section>
     {current && <section className="panel drilldown">
       <header className="section-head"><div><p className="eyebrow">SELECTED SPENDING</p><h2>{current.name}</h2></div><button className="button secondary" onClick={() => setSelected(null)}>Clear selection</button></header>
-      <SpendList config={config} expenses={expenses.filter((entry) => entry[field] === current.name)}/>
+      <SpendList config={config} expenses={expenses.filter((entry) => entry[field] === current.name)} onEdit={onEdit}/>
     </section>}
   </>;
 }

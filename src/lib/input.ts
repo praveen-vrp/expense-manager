@@ -53,3 +53,14 @@ export function newExpense(body: Record<string, unknown>) {
     date: date === undefined ? null : timestamp(date, "Spend date"), note: note.trim(),
   };
 }
+
+export function expenseId(value: unknown) {
+  if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
+    throw new HttpError(400, "Choose a valid expense to update.");
+  }
+  try {
+    return BigInt(value);
+  } catch {
+    throw new HttpError(400, "Choose a valid expense to update.");
+  }
+}

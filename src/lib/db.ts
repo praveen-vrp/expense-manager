@@ -174,3 +174,32 @@ export async function addExpense(input: ReturnType<typeof newExpense>) {
     return expense(row);
   });
 }
+
+export async function updateExpense(id: bigint, input: ReturnType<typeof newExpense>) {
+  await initialize();
+  return transaction(async (client) => {
+    const { rows: [existing] } = await client.query<ExpenseRow>(
+      `SELECT ${expenseFields} FROM public.expenses WHERE id = $1 FOR UPDATE`, [id],
+    );
+    if (!existing) throw new HttpError(404, "This expense no longer exists.");
+    const config = await readConfig(client, true);
+    const categoryChanged = input.category !== existing.category || input.sub_category !== existing.sub_category;
+    const paymentChanged = input.payment_type !== existing.payment_type;
+    const category = config.categories.find(({ name }) => name === input.category);
+    if ((categoryChanged && !category?.subcategories.includes(input.sub_category)) ||
+      (paymentChanged && !config.payment_types.includes(input.payment_type)) ||
+      (input.account_type !== existing.account_type && !config.account_types.includes(input.account_type))) {
+      throw new HttpError(409, "An expense option is no longer available. Reload and select it again.");
+    }
+    const { rows: [row] } = await client.query<ExpenseRow>(
+      `UPDATE public.expenses
+       SET date = $2, amount = $3, category = $4, sub_category = $5, note = $6,
+           account_type = $7, payment_type = $8, updated_at = now()
+       WHERE id = $1
+       RETURNING ${expenseFields}`,
+      [id, input.date ?? existing.date, input.amount, input.category, input.sub_category,
+        input.note, input.account_type, input.payment_type],
+    );
+    return expense(row);
+  });
+}

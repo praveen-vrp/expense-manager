@@ -52,6 +52,15 @@ test("authenticated API initializes settings and preserves retired labels and ac
   }
   const { result: stored } = await list(renamed);
   assert.deepEqual(stored, [{ ...created, account_type: renamed }]);
+  const edited = { ...entry, id: created.id, amount: "12.75", note: "Updated note", account_type: renamed, date: "2026-04-04T19:30:00.000Z" };
+  const { result: updated } = await request("expenses", 200, { method: "PATCH", body: edited });
+  assert.equal(updated.amount, 12.75);
+  assert.equal(updated.note, "Updated note");
+  assert.equal(updated.date, edited.date);
+  assert.equal(updated.category, entry.category);
+  assert.equal(updated.sub_category, entry.sub_category);
+  assert.deepEqual((await list(renamed)).result, [{ ...updated }]);
+  assert.equal((await request("expenses", 404, { method: "PATCH", body: { ...edited, id: "999999999999999" } })).response.status, 404);
   assert.deepEqual((await list(account)).result, []);
   assert.deepEqual((await list("Expense")).result.filter(({ id }) => id === created.id), []);
   assert.deepEqual((await list(renamed, "2026-04-03T18:30:00.000Z", entry.date)).result, []);

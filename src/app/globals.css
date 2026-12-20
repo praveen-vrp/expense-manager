@@ -104,6 +104,7 @@ label input:not([type="radio"]), label select, .sub-row input {
 .expense-copy small, .setting-copy small, .expense-amount small { display: block; margin-top: .17rem; }
 .expense-copy p { margin-top: .2rem; font-size: .83rem; }
 .expense-amount { text-align: right; white-space: nowrap; }
+.expense-edit { min-height: 30px; padding: .26rem .55rem; margin-top: .35rem; font-size: .75rem; }
 
 .settings, .quick-form { display: grid; gap: 1rem; }
 .settings-nav { justify-self: start; }
