@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dateRange, filters, summarize } from "../src/lib/model.ts";
+import { chartMonthRange, dateRange, filters, summarize } from "../src/lib/model.ts";
 import { postgresConnectionString } from "../src/lib/postgres.ts";
 
 test("date presets use local boundaries across a month and year rollover", () => {
@@ -34,6 +34,14 @@ test("custom dates include a whole local day even when daylight saving starts", 
   process.env.TZ = "America/New_York";
   assert.deepEqual(dateRange("custom", "2026-03-08", "2026-03-08"), {
     from: "2026-03-08T05:00:00.000Z", to: "2026-03-09T04:00:00.000Z",
+  });
+
+  test("monthly chart ranges include the selected number of calendar months", () => {
+    process.env.TZ = "Asia/Kolkata";
+    assert.deepEqual(chartMonthRange(3, new Date(2026, 0, 20, 12)), {
+      from: "2025-10-31T18:30:00.000Z",
+      to: "2026-01-31T18:30:00.000Z",
+    });
   });
   assert.equal(dateRange("custom", "2026-02-30", "2026-03-08"), null);
   assert.equal(dateRange("custom", "2026-03-09", "2026-03-08"), null);

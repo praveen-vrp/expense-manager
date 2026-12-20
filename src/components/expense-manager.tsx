@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { dateRange, filters, localDate, money, paise, type Config, type ConfigChange, type Expense, type Filter } from "../lib/model";
+import { chartMonthRange, dateRange, filters, localDate, money, paise, type Config, type ConfigChange, type Expense, type Filter } from "../lib/model";
 import { api, ApiError, message, write } from "./api";
 import { Icon } from "./icon";
 import { Insights, SpendList } from "./insights";
@@ -11,15 +11,17 @@ import { ExpenseCalendar, calendarRange } from "./calendar";
 import { SpendDialog } from "./spend-dialog";
 import { DeleteDialog } from "./delete-dialog";
 import { cachedValue, cacheValue, enqueueExpense, mergeQueued, queuedMutations, subscribeSync, syncQueue, type ExpenseMutation } from "./offline";
+import { Charts, chartMonthFilters, chartTypes, type ChartMonths, type ChartType } from "./charts";
 
-const tabs = ["dashboard", "expenses", "calendar", "settings"] as const;
+const tabs = ["dashboard", "expenses", "calendar", "charts", "settings"] as const;
 type Tab = typeof tabs[number];
-const titles = { dashboard: "Dashboard", expenses: "Spend list", calendar: "Calendar", settings: "Settings" };
-const headlines = { dashboard: "Spending overview", expenses: "Your expenses", calendar: "Monthly calendar", settings: "Workspace settings" };
+const titles = { dashboard: "Dashboard", expenses: "Spend list", calendar: "Calendar", charts: "Charts", settings: "Settings" };
+const headlines = { dashboard: "Spending overview", expenses: "Your expenses", calendar: "Monthly calendar", charts: "Spending charts", settings: "Workspace settings" };
 const descriptions = {
   dashboard: "See where your money goes, one expense at a time.",
   expenses: "A daily timeline of what you spent and how you paid.",
   calendar: "See daily spending and open any date for details.",
+  charts: "Compare spending across categories, payment types, months, and days.",
   settings: "Make this workspace work the way you spend.",
 };
 
@@ -83,8 +85,13 @@ export default function ExpenseManager() {
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [mutations, setMutations] = useState<ExpenseMutation[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [chartType, setChartType] = useState<ChartType>("category");
+  const [chartMonths, setChartMonths] = useState<ChartMonths>(6);
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
-  const range = tab === "calendar" ? calendarRange(calendarMonth) : dateRange(filter, start, end);
+  const activeChart = chartTypes.find(({ value }) => value === chartType)!;
+  const range = tab === "calendar" ? calendarRange(calendarMonth)
+    : tab === "charts" && activeChart.monthly ? chartMonthRange(chartMonths)
+      : dateRange(filter, start, end);
   const query = loadState === "ready" && tab !== "settings" && range && account
     ? new URLSearchParams({ account, ...range }).toString() : "";
   const resultKey = query ? `${revision}:${query}` : "";
@@ -271,7 +278,8 @@ export default function ExpenseManager() {
 
   const expenses = range ? mergeQueued(result?.expenses ?? [], mutations, account, range.from, range.to) : [];
   const total = expenses.reduce((sum, expense) => sum + paise(expense.amount), 0);
-  const period = filter === "custom" ? "Custom range" : filters[filter];
+  const period = tab === "charts" && activeChart.monthly ? `Last ${chartMonths} months`
+    : filter === "custom" ? "Custom range" : filters[filter];
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -297,12 +305,18 @@ export default function ExpenseManager() {
           <label>Account<select value={account} onChange={(event) => { setChosenAccount(event.target.value); setNotice(""); }}>
             {config.account_types.map((name) => <option key={name}>{name}</option>)}
           </select></label>
-          {tab !== "calendar" && <label>Date range<select value={filter} onChange={(event) => {
+          {tab === "charts" && <label>Chart type<select value={chartType} onChange={(event) => setChartType(event.target.value as ChartType)}>
+            {chartTypes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select></label>}
+          {tab === "charts" && activeChart.monthly && <label>Compare months<select value={chartMonths} onChange={(event) => setChartMonths(Number(event.target.value) as ChartMonths)}>
+            {chartMonthFilters.map((months) => <option key={months} value={months}>Last {months} months</option>)}
+          </select></label>}
+          {tab !== "calendar" && !(tab === "charts" && activeChart.monthly) && <label>Date range<select value={filter} onChange={(event) => {
             const value = event.target.value;
             if (Object.hasOwn(filters, value)) setFilter(value as Filter);
             if (value === "custom" && !start && !end) { const today = localDate(new Date()); setStart(today); setEnd(today); }
           }}>{Object.entries(filters).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>}
-          {tab !== "calendar" && filter === "custom" && <>
+          {tab !== "calendar" && !(tab === "charts" && activeChart.monthly) && filter === "custom" && <>
             <label>From<input type="date" max={end || undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>
             <label>Through<input type="date" min={start || undefined} value={end} onChange={(event) => setEnd(event.target.value)}/></label>
           </>}
@@ -325,6 +339,8 @@ export default function ExpenseManager() {
               onSelect={(title, selected) => setSpendPopup({ title, expenses: selected })}/> :
               tab === "calendar" ? <ExpenseCalendar month={calendarMonth} expenses={expenses}
                 onDay={(day, daily) => setSpendPopup({ title: new Intl.DateTimeFormat("en-IN", { dateStyle: "long" }).format(new Date(`${day}T12:00:00`)), expenses: daily, day })}/> :
+              tab === "charts" ? <Charts type={chartType} expenses={expenses} config={config} monthsCount={chartMonths}
+                onSelect={(title, selected) => setSpendPopup({ title, expenses: selected })}/> :
               <section className="panel activity">
               <header className="section-head"><div><p className="eyebrow">ACTIVITY</p><h2>Spend list</h2></div><Icon name="calendar"/></header>
               <SpendList expenses={expenses} config={config} onEdit={editExpense} onDelete={setDeleteTarget}/>

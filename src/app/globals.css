@@ -164,6 +164,19 @@ label input:not([type="radio"]), label select, .sub-row input {
 .calendar-day strong { max-width: 100%; color: var(--green); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; }
 .calendar-day small { max-width: 100%; font-size: .65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-help { margin-top: .65rem; font-size: .8rem; text-align: center; }
+.chart-total { font-size: 1.12rem; font-weight: 750; color: var(--green); }
+.chart-panel { min-width: 0; overflow: hidden; }
+.chart-hint { margin-top: .35rem; font-size: .82rem; }
+.chart-scroll { width: 100%; max-width: 100%; min-width: 0; margin-top: .8rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.bar-chart { display: block; max-width: none; height: auto; }
+.chart-axis line { stroke: #e4e9df; stroke-width: 1; }
+.chart-axis text, .bar-label { fill: #68766d; font-size: 11px; font-family: inherit; }
+.bar-value { fill: #4a5f51; font-size: 10px; font-weight: 650; }
+.chart-target { cursor: pointer; transition: opacity 120ms ease, filter 120ms ease; }
+.chart-target:hover, .chart-target:focus { opacity: .78; filter: saturate(1.12); outline: none; }
+.bar-legend { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin-top: .65rem; font-size: .76rem; color: var(--muted); }
+.bar-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.bar-legend i { width: .62rem; height: .62rem; border-radius: 2px; }
 
 .settings, .quick-form { display: grid; gap: 1rem; }
 .settings-nav { justify-self: start; }
@@ -217,7 +230,7 @@ dialog::backdrop { background: #162b21a6; backdrop-filter: blur(2px); }
   .mobile-brand br { display: none; }
   .sidebar { position: fixed; inset: auto 0 0; z-index: 2; height: auto; padding: .3rem .45rem calc(.3rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); }
   .sidebar > .brand, .sidebar-note { display: none; }
-  .sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sidebar nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .sidebar nav button { flex-direction: column; justify-content: center; gap: .22rem; font-size: .73rem; padding: .35rem; }
   .content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .sync-toast { right: .75rem; bottom: calc(4.65rem + env(safe-area-inset-bottom)); max-width: calc(100vw - 1.5rem); }

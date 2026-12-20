@@ -49,6 +49,13 @@ export const filters = {
 export type Filter = keyof typeof filters;
 export type DateRange = { from: string; to: string };
 
+export function chartMonthRange(months: number, now = new Date()): DateRange {
+  return {
+    from: new Date(now.getFullYear(), now.getMonth() - months + 1, 1).toISOString(),
+    to: new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString(),
+  };
+}
+
 export function localDate(date: Date): string {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
