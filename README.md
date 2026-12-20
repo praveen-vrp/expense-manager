@@ -5,7 +5,7 @@ A private, responsive expense tracker with a keypad for quick entry, interactive
 ## Run locally
 
 1. Use Node.js 24 or Node.js 22.18+ and run `npm ci`.
-2. Copy [`.env.example`](.env.example) to `.env.local`. Set `POSTGRES_URL` to a Supabase PostgreSQL connection string and `APP_PASSWORD` to a unique random password (for example, generate one with `openssl rand -hex 24`). Keep both server-only.
+2. Copy [`.env.example`](.env.example) to `.env.local`. Set `POSTGRES_URL` to a Supabase PostgreSQL connection string and `APP_PASSWORD` to a unique password of your choice (at least 8 characters). Keep both server-only.
 3. Run `npm run dev`, open <http://localhost:3000>, and sign in with the workspace password.
 
 ## Deploy on Vercel

@@ -14,7 +14,7 @@ export const env = {
   },
   get password() {
     const password = required("APP_PASSWORD");
-    if (password.length < 24) throw new ConfigurationError("APP_PASSWORD must be at least 24 characters.");
+    if (password.length < 8) throw new ConfigurationError("APP_PASSWORD must be at least 8 characters.");
     return password;
   },
 };
