@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { dateRange, filters, summarize } from "../src/lib/model.ts";
+
+test("date presets use local boundaries across a month and year rollover", () => {
+  process.env.TZ = "Asia/Kolkata";
+  const now = new Date(2026, 0, 4, 12); // Sunday
+  const expected = {
+    today: ["2026-01-04", "2026-01-05"],
+    yesterday: ["2026-01-03", "2026-01-04"],
+    thisWeek: ["2025-12-29", "2026-01-05"],
+    lastWeek: ["2025-12-22", "2025-12-29"],
+    thisMonth: ["2026-01-01", "2026-02-01"],
+    lastMonth: ["2025-12-01", "2026-01-01"],
+    thisYear: ["2026-01-01", "2027-01-01"],
+    lastYear: ["2025-01-01", "2026-01-01"],
+    custom: ["2025-12-31", "2026-01-02"],
+  };
+  for (const filter of Object.keys(filters)) {
+    const [from, to] = expected[filter].map((day) => new Date(`${day}T00:00:00+05:30`).toISOString());
+    assert.deepEqual(dateRange(filter, "2025-12-31", "2026-01-01", now), { from, to });
+  }
+});
+
+test("custom dates include a whole local day even when daylight saving starts", () => {
+  process.env.TZ = "America/New_York";
+  assert.deepEqual(dateRange("custom", "2026-03-08", "2026-03-08"), {
+    from: "2026-03-08T05:00:00.000Z", to: "2026-03-09T04:00:00.000Z",
+  });
+  assert.equal(dateRange("custom", "2026-02-30", "2026-03-08"), null);
+  assert.equal(dateRange("custom", "2026-03-09", "2026-03-08"), null);
+});
+
+test("analytics group stored labels and sum fractional INR in paise", () => {
+  const expenses = [
+    { category: "Retired category", payment_type: "Retired payment", amount: 0.10 },
+    { category: "Retired category", payment_type: "Cash", amount: 0.20 },
+    { category: "Food", payment_type: "Cash", amount: 12.33 },
+  ];
+  assert.deepEqual(summarize(expenses, "category"), [{ name: "Food", total: 1233 }, { name: "Retired category", total: 30 }]);
+  assert.deepEqual(summarize(expenses, "payment_type"), [{ name: "Cash", total: 1253 }, { name: "Retired payment", total: 10 }]);
+});

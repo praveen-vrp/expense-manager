@@ -1,0 +1,94 @@
+export type Category = { name: string; emoji: string; subcategories: string[] };
+export type Config = {
+  categories: Category[];
+  payment_types: string[];
+  account_types: string[];
+};
+export type ConfigKey = keyof Config;
+export type ConfigChange =
+  | { key: ConfigKey; action: "save"; previous: string | null; value: Category | string }
+  | { key: Exclude<ConfigKey, "account_types">; action: "delete"; previous: string };
+
+export type Expense = {
+  id: string;
+  date: string;
+  amount: number;
+  category: string;
+  sub_category: string;
+  note: string;
+  account_type: string;
+  payment_type: string;
+};
+
+export const defaults: Config = {
+  categories: [
+    { name: "Food", emoji: "🍽️", subcategories: ["Restaurant", "Bakery"] },
+    { name: "Grocery", emoji: "🛒", subcategories: ["Vegetable", "Meat"] },
+    { name: "Utilities", emoji: "💡", subcategories: ["Mobile Recharge", "Broadband (Wi-Fi)", "EB", "Gas", "Cable TV"] },
+    { name: "Automobile", emoji: "🚗", subcategories: ["Car Fuel", "Bike Fuel", "Car Service", "Bike Service", "Insurance", "Toll"] },
+    { name: "Health", emoji: "❤️", subcategories: ["Hospital Bill", "Pharmacy", "Health Insurance"] },
+    { name: "Entertainment", emoji: "🎬", subcategories: ["Movie", "OTT", "Sports", "Concert"] },
+    { name: "Travel", emoji: "✈️", subcategories: ["Cab", "Bus", "Train", "Flight", "Hotel", "Entry Fee", "Toll"] },
+    { name: "Household", emoji: "🏠", subcategories: ["Rent", "Home Maintenance", "Household Tools"] },
+    { name: "Personal", emoji: "🎁", subcategories: ["Personal Care", "Gift / Donation"] },
+    { name: "Others", emoji: "📦", subcategories: ["Other"] },
+  ],
+  payment_types: ["Cash", "UPI", "Card"],
+  account_types: ["Expense"],
+};
+
+export const filters = {
+  today: "Today", yesterday: "Yesterday", thisWeek: "Current week", lastWeek: "Last week",
+  thisMonth: "Current month", lastMonth: "Last month", thisYear: "Current year",
+  lastYear: "Last year", custom: "Custom dates",
+} as const;
+export type Filter = keyof typeof filters;
+export type DateRange = { from: string; to: string };
+
+export function localDate(date: Date): string {
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
+export function dateRange(filter: Filter, start: string, end: string, now = new Date()): DateRange | null {
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const monday = d - ((now.getDay() + 6) % 7);
+  const dates: Record<Exclude<Filter, "custom">, [Date, Date]> = {
+    today: [new Date(y, m, d), new Date(y, m, d + 1)],
+    yesterday: [new Date(y, m, d - 1), new Date(y, m, d)],
+    thisWeek: [new Date(y, m, monday), new Date(y, m, monday + 7)],
+    lastWeek: [new Date(y, m, monday - 7), new Date(y, m, monday)],
+    thisMonth: [new Date(y, m, 1), new Date(y, m + 1, 1)],
+    lastMonth: [new Date(y, m - 1, 1), new Date(y, m, 1)],
+    thisYear: [new Date(y, 0, 1), new Date(y + 1, 0, 1)],
+    lastYear: [new Date(y - 1, 0, 1), new Date(y, 0, 1)],
+  };
+  if (filter !== "custom") {
+    const [from, to] = dates[filter];
+    return { from: from.toISOString(), to: to.toISOString() };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) return null;
+  const from = new Date(`${start}T00:00:00`);
+  const to = new Date(`${end}T00:00:00`);
+  if (!Number.isFinite(+from) || !Number.isFinite(+to) || localDate(from) !== start || localDate(to) !== end) return null;
+  to.setDate(to.getDate() + 1);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+
+export function paise(amount: number) {
+  return Math.round(amount * 100);
+}
+
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+export function money(units: number) {
+  return inr.format(units / 100);
+}
+
+export function summarize(expenses: Expense[], field: "category" | "payment_type") {
+  const groups = new Map<string, number>();
+  for (const expense of expenses) {
+    const name = expense[field];
+    groups.set(name, (groups.get(name) ?? 0) + paise(expense.amount));
+  }
+  return Array.from(groups, ([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+}

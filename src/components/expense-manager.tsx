@@ -1,0 +1,206 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { dateRange, filters, localDate, money, paise, type Config, type ConfigChange, type Expense, type Filter } from "../lib/model";
+import { api, ApiError, message, write } from "./api";
+import { Icon } from "./icon";
+import { Insights, SpendList } from "./insights";
+import { QuickEntry } from "./quick-entry";
+import { Settings } from "./settings";
+
+const tabs = ["dashboard", "expenses", "settings"] as const;
+type Tab = typeof tabs[number];
+const titles = { dashboard: "Dashboard", expenses: "Spend list", settings: "Settings" };
+const headlines = { dashboard: "Spending overview", expenses: "Your expenses", settings: "Workspace settings" };
+const descriptions = {
+  dashboard: "See where your money goes, one expense at a time.",
+  expenses: "A daily timeline of what you spent and how you paid.",
+  settings: "Make this workspace work the way you spend.",
+};
+
+function Brand() {
+  return <div className="brand"><span className="brand-icon"><Icon name="wallet"/></span><span>Expense <br/>Manager</span></div>;
+}
+
+function SignIn({ onLogin }: { onLogin: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("session", write("POST", { password }));
+      onLogin();
+    } catch (error) {
+      setError(message(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="signin">
+    <main className="panel">
+      <Brand/>
+      <p className="eyebrow">PRIVATE WORKSPACE</p><h1>Welcome back</h1>
+      <p>Sign in to log and review your spending.</p>
+      <form onSubmit={submit}><label>Workspace password<input required autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)}/></label>
+        {error && <p className="alert" role="alert">{error}</p>}
+        <button className="button primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"} <Icon name="arrow" size={17}/></button>
+      </form>
+    </main>
+  </div>;
+}
+
+type LoadState = "loading" | "locked" | "ready" | "error";
+type Results = { key: string; expenses: Expense[]; error: string };
+
+export default function ExpenseManager() {
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [chosenAccount, setChosenAccount] = useState("");
+  const [filter, setFilter] = useState<Filter>("thisMonth");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [results, setResults] = useState<Results | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [quick, setQuick] = useState(false);
+  const [notice, setNotice] = useState("");
+  const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
+  const range = dateRange(filter, start, end);
+  const query = loadState === "ready" && tab !== "settings" && range && account
+    ? new URLSearchParams({ account, ...range }).toString() : "";
+  const resultKey = query ? `${revision}:${query}` : "";
+  const result = results?.key === resultKey ? results : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Config>("config", { signal: controller.signal }).then((nextConfig) => {
+      if (controller.signal.aborted) return;
+      setConfig(nextConfig);
+      setLoadState("ready");
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 401) {
+        setLoadState("locked");
+      } else {
+        setLoadError(message(error));
+        setLoadState("error");
+      }
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    api<Expense[]>(`expenses?${query}`, { signal: controller.signal }).then((expenses) => {
+      if (!controller.signal.aborted) setResults({ key: resultKey, expenses, error: "" });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 401) setLoadState("locked");
+      else setResults({ key: resultKey, expenses: [], error: message(error) });
+    });
+    return () => controller.abort();
+  }, [query, resultKey]);
+
+  function reload() {
+    setLoadState("loading");
+    setAttempt((count) => count + 1);
+    setRevision((count) => count + 1);
+  }
+
+  function nav(next: Tab) {
+    setTab(next);
+    setNotice("");
+  }
+
+  async function update(change: ConfigChange) {
+    const next = await api<Config>("config", write("PATCH", change));
+    if (change.key === "account_types" && change.action === "save" && change.previous === account && typeof change.value === "string") {
+      setChosenAccount(change.value);
+    }
+    setConfig(next);
+    setRevision((count) => count + 1);
+  }
+
+  async function signOut() {
+    await api("session", { method: "DELETE" });
+    setConfig(null);
+    setChosenAccount("");
+    setResults(null);
+    nav("dashboard");
+    setLoadState("locked");
+  }
+
+  function saved(expense: Expense) {
+    setQuick(false);
+    setRevision((count) => count + 1);
+    const inRange = range && expense.date >= range.from && expense.date < range.to;
+    setNotice(`${money(paise(expense.amount))} saved to ${expense.account_type}.${inRange ? "" : " It’s outside the selected date range."}`);
+  }
+
+  if (loadState === "locked") return <SignIn onLogin={reload}/>;
+  if (loadState !== "ready" || !config) return <div className="signin"><main className="panel">
+    <Brand/>
+    {loadState === "error" ? <><h1>Couldn’t load the workspace</h1><p className="alert" role="alert">{loadError}</p><button className="button primary" onClick={reload}>Retry</button></>
+      : <p role="status">Opening your workspace…</p>}
+  </main></div>;
+
+  const expenses = result?.expenses ?? [];
+  const total = expenses.reduce((sum, expense) => sum + paise(expense.amount), 0);
+  const period = filter === "custom" ? "Custom range" : filters[filter];
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <Brand/>
+      <nav aria-label="Main navigation">{tabs.map((name) => <button key={name} onClick={() => nav(name)} aria-current={tab === name ? "page" : undefined}>
+        <Icon name={name}/><span>{titles[name]}</span>
+      </button>)}</nav>
+      <p className="sidebar-note"><span/> PRIVATE WORKSPACE</p>
+    </aside>
+    <main className="content">
+      <div className="mobile-brand"><Brand/></div>
+      <header className="page-head">
+        <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1><p>{descriptions[tab]}</p></div>
+        {tab !== "settings" && <button className="button primary add-expense" onClick={() => { setQuick(true); setNotice(""); }}><Icon name="plus"/> Add expense</button>}
+      </header>
+      {tab === "settings" ? <Settings config={config} onChange={update} onSignOut={signOut}/> : <>
+        <section className="panel filters" aria-label="Expense filters">
+          <label>Account<select value={account} onChange={(event) => { setChosenAccount(event.target.value); setNotice(""); }}>
+            {config.account_types.map((name) => <option key={name}>{name}</option>)}
+          </select></label>
+          <label>Date range<select value={filter} onChange={(event) => {
+            const value = event.target.value;
+            if (Object.hasOwn(filters, value)) setFilter(value as Filter);
+            if (value === "custom" && !start && !end) { const today = localDate(new Date()); setStart(today); setEnd(today); }
+          }}>{Object.entries(filters).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+          {filter === "custom" && <>
+            <label>From<input type="date" max={end || undefined} value={start} onChange={(event) => setStart(event.target.value)}/></label>
+            <label>Through<input type="date" min={start || undefined} value={end} onChange={(event) => setEnd(event.target.value)}/></label>
+          </>}
+        </section>
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {!range ? <p className="alert" role="alert">Choose valid dates. The end date must be on or after the start date.</p>
+          : !result ? <section className="panel empty" role="status">Loading expenses…</section>
+          : result.error ? <section className="panel empty"><p role="alert">{result.error}</p><button className="button secondary" onClick={() => setRevision((count) => count + 1)}>Try again</button></section>
+          : <>
+            <section className="summary-card">
+              <div><p className="eyebrow">TOTAL SPENT</p><strong>{money(total)}</strong><p>{account} <span aria-hidden="true">·</span> {period}</p></div>
+              <div className="summary-count"><Icon name="wallet" size={21}/><span>{expenses.length} {expenses.length === 1 ? "expense" : "expenses"}</span></div>
+            </section>
+            {tab === "dashboard" ? <Insights key={query} expenses={expenses} config={config}/> : <section className="panel activity">
+              <header className="section-head"><div><p className="eyebrow">ACTIVITY</p><h2>Spend list</h2></div><Icon name="calendar"/></header>
+              <SpendList expenses={expenses} config={config}/>
+            </section>}
+          </>}
+      </>}
+      {quick && <QuickEntry config={config} account={account} onClose={() => setQuick(false)} onSaved={saved}/>}
+    </main>
+  </div>;
+}
