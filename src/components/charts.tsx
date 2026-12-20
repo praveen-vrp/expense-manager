@@ -97,22 +97,37 @@ function PaymentBars({ expenses, legendNames, hidden, onToggle, onSelect }: {
   expenses: Expense[]; legendNames: string[]; hidden: Set<string>; onToggle: (name: string) => void;
   onSelect: (title: string, expenses: Expense[]) => void;
 }) {
-  const groups = new Map<string, number>();
-  for (const expense of expenses) groups.set(expense.payment_type, (groups.get(expense.payment_type) ?? 0) + paise(expense.amount));
-  const bars = [...groups].sort((a, b) => b[1] - a[1]);
-  const max = Math.max(...bars.map(([, amount]) => amount), 1);
+  const payments = new Map<string, Map<string, number>>();
+  for (const expense of expenses) {
+    const categories = payments.get(expense.payment_type) ?? new Map<string, number>();
+    categories.set(expense.category, (categories.get(expense.category) ?? 0) + paise(expense.amount));
+    payments.set(expense.payment_type, categories);
+  }
+  const bars = [...payments].map(([name, categories]) => ({
+    name, items: [...categories], total: [...categories.values()].reduce((sum, amount) => sum + amount, 0),
+  })).sort((a, b) => b.total - a.total);
+  const max = Math.max(...bars.map(({ total }) => total), 1);
   const width = Math.max(620, bars.length * 130 + 110), left = 72, top = 20, chartHeight = 250, bottom = 50;
   if (!bars.length) return <><EmptyChart/><ChartLegend names={legendNames} hidden={hidden} onToggle={onToggle}/></>;
   return <><div className="chart-scroll"><svg className="bar-chart" width={width} height={top + chartHeight + bottom} viewBox={`0 0 ${width} ${top + chartHeight + bottom}`} aria-label="Spending by payment type">
     <Axis max={max} left={left} top={top} chartHeight={chartHeight} width={width}/>
-    {bars.map(([name, amount], index) => {
+    {bars.map(({ name, items, total }, index) => {
       const band = (width - left - 15) / bars.length, barWidth = Math.min(72, band * .58);
-      const x = left + band * index + (band - barWidth) / 2, height = amount / max * chartHeight, y = top + chartHeight - height;
-      const select = () => onSelect(name, expenses.filter((expense) => expense.payment_type === name));
+      const x = left + band * index + (band - barWidth) / 2;
+      let accumulated = 0;
       return <g key={name}>
-        <rect x={x} y={y} width={barWidth} height={height} rx="6" fill={colors[index % colors.length]} className="chart-target"
-          role="button" tabIndex={0} aria-label={`${name}: ${money(amount)}`} onClick={select} onKeyDown={(event) => keyDown(event, select)}/>
-        <text className="bar-value" x={x + barWidth / 2} y={y - 7} textAnchor="middle">{compactInr(amount)}</text>
+        {items.sort((a, b) => b[1] - a[1]).map(([category, amount]) => {
+          const height = amount / max * chartHeight;
+          const y = top + chartHeight - accumulated - height;
+          accumulated += height;
+          const selected = expenses.filter((expense) => expense.payment_type === name && expense.category === category);
+          const select = () => onSelect(`${name} · ${category}`, selected);
+          return <rect key={category} x={x} y={y} width={barWidth} height={height} rx="3"
+            fill={colors[legendNames.indexOf(category) % colors.length]} className="chart-target"
+            role="button" tabIndex={0} aria-label={`${name}, ${category}: ${money(amount)}`}
+            onClick={select} onKeyDown={(event) => keyDown(event, select)}/>;
+        })}
+        <text className="bar-value" x={x + barWidth / 2} y={top + chartHeight - total / max * chartHeight - 7} textAnchor="middle">{compactInr(total)}</text>
         <text className="bar-label" x={x + barWidth / 2} y={top + chartHeight + 20} textAnchor="middle">{name}</text>
       </g>;
     })}
@@ -241,13 +256,13 @@ export function Charts({ type, expenses, config, monthsCount, onSelect }: {
   const legendNames = type === "category"
     ? [...new Set(expenses.map(({ sub_category }) => sub_category))]
     : type === "payment"
-      ? [...new Set(expenses.map(({ payment_type }) => payment_type))]
+      ? [...new Set(expenses.map(({ category }) => category))]
       : type === "monthlyCompare"
         ? [...new Set(expenses.map(({ category }) => category))]
         : monthNames;
   const visibleExpenses = expenses.filter((expense) => {
     const name = type === "category" ? expense.sub_category
-      : type === "payment" ? expense.payment_type
+      : type === "payment" ? expense.category
         : type === "monthlyCompare" ? expense.category
           : shortMonth.format(new Date(expense.date));
     return !hidden.has(name);
