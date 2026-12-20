@@ -1,4 +1,4 @@
-import { addExpense, listExpenses, updateExpense } from "../../../lib/db";
+import { addExpense, deleteExpense, listExpenses, paymentUsage, updateExpense } from "../../../lib/db";
 import { HttpError, jsonBody, requireSession, respond } from "../../../lib/http";
 import { expenseId, newExpense, timestamp } from "../../../lib/input";
 
@@ -7,6 +7,10 @@ export function GET(request: Request) {
     await requireSession();
     const query = new URL(request.url).searchParams;
     const account = query.get("account");
+    if (query.get("payment_usage") === "true") {
+      if (!account || account.length > 80) throw new HttpError(400, "Select a valid account.");
+      return paymentUsage(account);
+    }
     const from = timestamp(query.get("from"), "Start date");
     const to = timestamp(query.get("to"), "End date");
     if (!account || account.length > 80 || from >= to) throw new HttpError(400, "Select an account and a valid date range.");
@@ -26,5 +30,12 @@ export function PATCH(request: Request) {
     await requireSession();
     const body = await jsonBody(request);
     return updateExpense(expenseId(body.id), newExpense(body));
+  });
+}
+
+export function DELETE(request: Request) {
+  return respond(async () => {
+    await requireSession();
+    return deleteExpense(expenseId((await jsonBody(request)).id));
   });
 }

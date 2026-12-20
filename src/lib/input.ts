@@ -15,6 +15,12 @@ export function configChange(body: Record<string, unknown>): ConfigChange {
     throw new HttpError(400, "Unknown settings group.");
   }
   if (action === "delete" && key !== "account_types") return { key, action, previous: label(previous, "Name") };
+  if (action === "move") {
+    if (typeof body.position !== "number" || !Number.isInteger(body.position) || body.position < 0) {
+      throw new HttpError(400, "Choose a valid position.");
+    }
+    return { key, action, previous: label(previous, "Name"), position: body.position };
+  }
   if (action !== "save") throw new HttpError(400, "Unsupported settings action.");
   const oldName = previous === null ? null : label(previous, "Previous name");
   if (key !== "categories") return { key, action, previous: oldName, value: label(value, "Name") };

@@ -64,6 +64,10 @@ export function Settings({ config, onChange, onSignOut }: {
     void run(() => onChange({ key, action: "delete", previous: name }), `Deleted ${name}. Past expenses were kept.`);
   }
 
+  function move(name: string, position: number) {
+    void run(() => onChange({ key: section, action: "move", previous: name, position }), `Moved ${name}.`);
+  }
+
   return <>
     <section className="panel settings">
       <div className="segmented settings-nav" aria-label="Settings section">{keys.map((key) => <button type="button" key={key} aria-pressed={section === key}
@@ -79,10 +83,22 @@ export function Settings({ config, onChange, onSignOut }: {
         </div>
         {section === "categories" && <fieldset className="subcategories"><legend>Subcategories</legend>
           {draft.subcategories.map((name, index) => <div className="sub-row" key={index}>
+            <button type="button" className="icon-button" aria-label={`Move ${name || `subcategory ${index + 1}`} up`}
+              disabled={busy || index === 0} onClick={() => {
+                const next = [...draft.subcategories];
+                [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                setDraft({ ...draft, subcategories: next });
+              }}>↑</button>
             <input aria-label={`Subcategory ${index + 1}`} placeholder="Subcategory name" required maxLength={80} value={name}
               onChange={(event) => setDraft({ ...draft, subcategories: draft.subcategories.map((sub, i) => i === index ? event.target.value : sub) })}/>
             <button type="button" className="icon-button" aria-label={`Remove subcategory ${index + 1}`} disabled={draft.subcategories.length === 1}
               onClick={() => setDraft({ ...draft, subcategories: draft.subcategories.filter((_, i) => i !== index) })}><Icon name="close" size={17}/></button>
+            <button type="button" className="icon-button" aria-label={`Move ${name || `subcategory ${index + 1}`} down`}
+              disabled={busy || index === draft.subcategories.length - 1} onClick={() => {
+                const next = [...draft.subcategories];
+                [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                setDraft({ ...draft, subcategories: next });
+              }}>↓</button>
           </div>)}
           <button type="button" className="button secondary" onClick={() => setDraft({ ...draft, subcategories: [...draft.subcategories, ""] })}><Icon name="plus" size={16}/> Add subcategory</button>
         </fieldset>}
@@ -92,12 +108,14 @@ export function Settings({ config, onChange, onSignOut }: {
       {error && <p className="alert" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       {!items.length && <div className="empty"><strong>No {sections[section][0].toLowerCase()} yet</strong><span>Use the Add button to create one.</span></div>}
-      <ul className="settings-list">{items.map((item) => {
+      <ul className="settings-list">{items.map((item, index) => {
         const name = typeof item === "string" ? item : item.name;
         return <li key={name}><div className="setting-row">
           {typeof item === "object" && <span className="emoji" aria-hidden="true">{item.emoji || "🧾"}</span>}
           <div className="setting-copy"><strong>{name}</strong>{typeof item === "object" && <small>{item.subcategories.join(" · ")}</small>}</div>
           <div className="setting-actions"><button className="button secondary" disabled={busy} aria-label={`Edit ${name}`} onClick={() => edit(item)}>Edit</button>
+            <button className="icon-button" disabled={busy || index === 0} aria-label={`Move ${name} up`} onClick={() => move(name, index - 1)}>↑</button>
+            <button className="icon-button" disabled={busy || index === items.length - 1} aria-label={`Move ${name} down`} onClick={() => move(name, index + 1)}>↓</button>
             {section !== "account_types" && <button className="button danger" disabled={busy} aria-label={`Delete ${name}`} onClick={() => { setDraft(null); setRemove(name); setError(""); setNotice(""); }}>Delete</button>}
           </div>
         </div>{remove === name && <div className="confirm"><p>Delete <strong>{name}</strong>? Existing expenses and their analytics will be kept.</p>

@@ -23,7 +23,6 @@ export function SpendDialog({ title, expenses, config, onClose, onEdit, onAdd }:
       </header>
       <SpendList config={config} expenses={expenses} onEdit={(expense) => { onClose(); onEdit(expense); }}/>
       <div className="dialog-actions">
-        <button className="button secondary" onClick={onClose}>Close</button>
         {onAdd && <button className="button primary" onClick={() => { onClose(); onAdd(); }}><Icon name="plus" size={17}/> Add expense</button>}
       </div>
     </div>

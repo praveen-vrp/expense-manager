@@ -29,10 +29,15 @@ test("authenticated API initializes settings and preserves retired labels and ac
   assert.ok(config.categories.some(({ name, subcategories }) => name === "Food" && subcategories.includes("Restaurant")));
   assert.ok(config.payment_types.includes("Cash"));
   assert.ok(config.account_types.includes("Expense"));
+  const firstCategory = config.categories[0].name;
 
   const suffix = Date.now();
   const category = `Sample category ${suffix}`, payment = `Sample payment ${suffix}`, account = `Sample account ${suffix}`;
-  const update = (key, action, previous, value) => request("config", 200, { method: "PATCH", body: { key, action, previous, value } });
+  const update = (key, action, previous, value) => request("config", 200, {
+    method: "PATCH", body: action === "move" ? { key, action, previous, position: value } : { key, action, previous, value },
+  });
+  const { result: reordered } = await update("categories", "move", firstCategory, 1);
+  assert.equal(reordered.categories[1].name, firstCategory);
   await update("categories", "save", null, { name: category, emoji: "🧾", subcategories: ["Original", "Other"] });
   await update("payment_types", "save", null, payment);
   await update("account_types", "save", null, account);
@@ -64,4 +69,9 @@ test("authenticated API initializes settings and preserves retired labels and ac
   assert.deepEqual((await list(account)).result, []);
   assert.deepEqual((await list("Expense")).result.filter(({ id }) => id === created.id), []);
   assert.deepEqual((await list(renamed, "2026-04-03T18:30:00.000Z", entry.date)).result, []);
+  const { result: usage } = await request(`expenses?${new URLSearchParams({ account: renamed, payment_usage: "true" })}`, 200);
+  assert.ok(Array.isArray(usage));
+  await request("expenses", 200, { method: "DELETE", body: { id: updated.id } });
+  assert.deepEqual((await list(renamed)).result, []);
+  await request("expenses", 404, { method: "DELETE", body: { id: updated.id } });
 });

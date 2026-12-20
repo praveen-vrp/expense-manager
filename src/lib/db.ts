@@ -125,6 +125,10 @@ export async function updateConfig(change: ConfigChange) {
     const next: (Category | string)[] = [...items];
     if (change.action === "delete") {
       next.splice(index, 1);
+    } else if (change.action === "move") {
+      if (index === -1 || change.position >= items.length) throw new HttpError(400, "Choose a valid position.");
+      const [item] = next.splice(index, 1);
+      next.splice(change.position, 0, item);
     } else {
       const name = nameOf(change.value);
       if (items.some((item, i) => i !== index && nameOf(item).toLowerCase() === name.toLowerCase())) {
@@ -202,4 +206,25 @@ export async function updateExpense(id: bigint, input: ReturnType<typeof newExpe
     );
     return expense(row);
   });
+}
+
+export async function deleteExpense(id: bigint) {
+  await initialize();
+  const { rows: [row] } = await database().query<{ id: string }>(
+    "DELETE FROM public.expenses WHERE id = $1 RETURNING id::text AS id", [id],
+  );
+  if (!row) throw new HttpError(404, "This expense no longer exists.");
+  return { id: row.id };
+}
+
+export async function paymentUsage(account: string) {
+  await initialize();
+  const { rows } = await database().query<{ payment_type: string; uses: string }>(
+    `SELECT payment_type, count(*)::text AS uses
+     FROM public.expenses
+     WHERE account_type = $1 AND date >= now() - interval '60 days'
+     GROUP BY payment_type ORDER BY count(*) DESC, payment_type ASC`,
+    [account],
+  );
+  return rows.map(({ payment_type, uses }) => ({ payment_type, uses: Number(uses) }));
 }

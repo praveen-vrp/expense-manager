@@ -7,7 +7,8 @@ export type Config = {
 export type ConfigKey = keyof Config;
 export type ConfigChange =
   | { key: ConfigKey; action: "save"; previous: string | null; value: Category | string }
-  | { key: Exclude<ConfigKey, "account_types">; action: "delete"; previous: string };
+  | { key: Exclude<ConfigKey, "account_types">; action: "delete"; previous: string }
+  | { key: ConfigKey; action: "move"; previous: string; position: number };
 
 export type Expense = {
   id: string;

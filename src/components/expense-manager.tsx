@@ -9,6 +9,7 @@ import { QuickEntry } from "./quick-entry";
 import { Settings } from "./settings";
 import { ExpenseCalendar, calendarRange } from "./calendar";
 import { SpendDialog } from "./spend-dialog";
+import { DeleteDialog } from "./delete-dialog";
 
 const tabs = ["dashboard", "expenses", "calendar", "settings"] as const;
 type Tab = typeof tabs[number];
@@ -78,6 +79,7 @@ export default function ExpenseManager() {
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [spendPopup, setSpendPopup] = useState<{ title: string; expenses: Expense[]; day?: string } | null>(null);
   const [notice, setNotice] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const account = config?.account_types.includes(chosenAccount) ? chosenAccount : config?.account_types[0] ?? "";
   const range = tab === "calendar" ? calendarRange(calendarMonth) : dateRange(filter, start, end);
   const query = loadState === "ready" && tab !== "settings" && range && account
@@ -161,6 +163,15 @@ export default function ExpenseManager() {
     setNotice("");
   }
 
+  function deleted(expense: Expense) {
+    setQuick(false);
+    setEditing(null);
+    setInitialDate(undefined);
+    setDeleteTarget(null);
+    setRevision((count) => count + 1);
+    setNotice(`${money(paise(expense.amount))} ${expense.sub_category} expense deleted.`);
+  }
+
   function openAdd(date?: string) {
     setEditing(null);
     setInitialDate(date);
@@ -235,14 +246,15 @@ export default function ExpenseManager() {
                 onDay={(day, daily) => setSpendPopup({ title: new Intl.DateTimeFormat("en-IN", { dateStyle: "long" }).format(new Date(`${day}T12:00:00`)), expenses: daily, day })}/> :
               <section className="panel activity">
               <header className="section-head"><div><p className="eyebrow">ACTIVITY</p><h2>Spend list</h2></div><Icon name="calendar"/></header>
-              <SpendList expenses={expenses} config={config} onEdit={editExpense}/>
+              <SpendList expenses={expenses} config={config} onEdit={editExpense} onDelete={setDeleteTarget}/>
             </section>}
           </>}
       </>}
       {spendPopup && <SpendDialog title={spendPopup.title} expenses={spendPopup.expenses} config={config}
         onClose={() => setSpendPopup(null)} onEdit={editExpense} onAdd={spendPopup.day ? () => openAdd(spendPopup.day) : undefined}/>}
       {quick && <QuickEntry config={config} account={account} expense={editing ?? undefined} initialDate={initialDate}
-        onClose={() => { setQuick(false); setEditing(null); setInitialDate(undefined); }} onSaved={saved}/>}
+        onClose={() => { setQuick(false); setEditing(null); setInitialDate(undefined); }} onSaved={saved} onDeleted={deleted}/>}
+      {deleteTarget && <DeleteDialog expense={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={deleted}/>}
     </main>
   </div>;
 }

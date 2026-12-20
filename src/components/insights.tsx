@@ -10,7 +10,9 @@ function emoji(config: Config, category: string) {
   return config.categories.find(({ name }) => name === category)?.emoji || "🧾";
 }
 
-export function SpendList({ expenses, config, onEdit }: { expenses: Expense[]; config: Config; onEdit?: (expense: Expense) => void }) {
+export function SpendList({ expenses, config, onEdit, onDelete }: {
+  expenses: Expense[]; config: Config; onEdit?: (expense: Expense) => void; onDelete?: (expense: Expense) => void;
+}) {
   const days = new Map<string, Expense[]>();
   for (const expense of expenses) {
     const day = localDate(new Date(expense.date));
@@ -30,7 +32,7 @@ export function SpendList({ expenses, config, onEdit }: { expenses: Expense[]; c
         <span className="emoji" aria-hidden="true">{emoji(config, entry.category)}</span>
         <div className="expense-copy"><strong>{entry.sub_category}</strong><small>{entry.category} · {entry.payment_type}</small>{entry.note && <p>{entry.note}</p>}</div>
         <div className="expense-amount"><strong>{money(paise(entry.amount))}</strong><small>{timeLabel.format(new Date(entry.date))}</small></div>
-      </>}
+      </>}{onDelete && <button className="button danger inline-delete" aria-label={`Delete ${entry.sub_category} expense`} onClick={() => onDelete(entry)}>Delete</button>}
       </li>)}</ul>
     </section>
   )}</div>;

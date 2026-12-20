@@ -102,6 +102,13 @@ label input:not([type="radio"]), label select, .sub-row input {
 .day li { padding: 0; }
 .expense-row { display: flex; align-items: center; gap: .7rem; width: 100%; min-width: 0; padding: .67rem .8rem; border: 0; background: transparent; color: inherit; text-align: left; }
 .expense-row:hover { background: #f4f7f0; }
+.inline-delete { margin: 0 .65rem; min-height: 34px; padding: .3rem .55rem; font-size: .74rem; }
+.expense-submit-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.expense-submit-actions .button.primary { flex: 1; }
+.payment-more { min-height: 39px; padding: .35rem .65rem; }
+.delete-expense-confirm { background: #fff5f1; border-color: #f2d9d1; }
+.delete-dialog { width: min(calc(100% - 1.5rem), 420px); }
+.delete-dialog-body { display: grid; gap: 1rem; padding: 1.1rem; }
 .emoji { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 11px; background: #eff2e9; font-size: 1.1rem; }
 .expense-copy, .setting-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .expense-copy small, .setting-copy small, .expense-amount small { display: block; margin-top: .17rem; }
