@@ -17,14 +17,6 @@ const tabs = ["dashboard", "expenses", "calendar", "charts", "settings"] as cons
 type Tab = typeof tabs[number];
 const titles = { dashboard: "Dashboard", expenses: "Spend list", calendar: "Calendar", charts: "Charts", settings: "Settings" };
 const headlines = { dashboard: "Spending overview", expenses: "Your expenses", calendar: "Monthly calendar", charts: "Spending charts", settings: "Workspace settings" };
-const descriptions = {
-  dashboard: "See where your money goes, one expense at a time.",
-  expenses: "A daily timeline of what you spent and how you paid.",
-  calendar: "See daily spending and open any date for details.",
-  charts: "Compare spending across categories, payment types, months, and days.",
-  settings: "Make this workspace work the way you spend.",
-};
-
 function Brand() {
   return <div className="brand"><span className="brand-icon"><Icon name="wallet"/></span><span>Expense <br/>Manager</span></div>;
 }
@@ -240,7 +232,7 @@ export default function ExpenseManager() {
   }
 
   async function deleted(expense: Expense) {
-    const pending = await enqueueExpense("DELETE", { id: expense.id }, expense);
+    const pending = await enqueueExpense("DELETE", { id: expense.id, request_key: expense.request_key }, expense);
     setMutations(pending);
     setQuick(false);
     setEditing(null);
@@ -300,7 +292,7 @@ export default function ExpenseManager() {
     <main className="content">
       <div className="mobile-brand"><Brand/></div>
       <header className="page-head">
-        <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1><p>{descriptions[tab]}</p></div>
+        <div><p className="eyebrow">{titles[tab]}</p><h1>{headlines[tab]}</h1></div>
         <div className="page-actions">
           <button className="button secondary sync-button" disabled={syncing} onClick={() => void manualSync()}>
             {syncing ? "Syncing…" : mutations.length ? `Sync ${mutations.length} pending` : "Sync"}

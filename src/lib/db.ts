@@ -192,11 +192,12 @@ export async function addExpense(input: ReturnType<typeof newExpense>, requestKe
   });
 }
 
-export async function updateExpense(id: bigint, input: ReturnType<typeof newExpense>) {
+export async function updateExpense(identity: bigint | string, input: ReturnType<typeof newExpense>) {
   await initialize();
   return transaction(async (client) => {
+    const where = typeof identity === "bigint" ? "id = $1" : "request_key = $1::uuid";
     const { rows: [existing] } = await client.query<ExpenseRow>(
-      `SELECT ${expenseFields} FROM public.expenses WHERE id = $1 FOR UPDATE`, [id],
+      `SELECT ${expenseFields} FROM public.expenses WHERE ${where} FOR UPDATE`, [identity],
     );
     if (!existing) throw new HttpError(404, "This expense no longer exists.");
     const config = await readConfig(client, true);
@@ -212,19 +213,20 @@ export async function updateExpense(id: bigint, input: ReturnType<typeof newExpe
       `UPDATE public.expenses
        SET date = $2, amount = $3, category = $4, sub_category = $5, note = $6,
            account_type = $7, payment_type = $8, updated_at = now()
-       WHERE id = $1
+       WHERE ${where}
        RETURNING ${expenseFields}`,
-      [id, input.date ?? existing.date, input.amount, input.category, input.sub_category,
+      [identity, input.date ?? existing.date, input.amount, input.category, input.sub_category,
         input.note, input.account_type, input.payment_type],
     );
     return expense(row);
   });
 }
 
-export async function deleteExpense(id: bigint) {
+export async function deleteExpense(identity: bigint | string) {
   await initialize();
+  const where = typeof identity === "bigint" ? "id = $1" : "request_key = $1::uuid";
   const { rows: [row] } = await database().query<{ id: string }>(
-    "DELETE FROM public.expenses WHERE id = $1 RETURNING id::text AS id", [id],
+    `DELETE FROM public.expenses WHERE ${where} RETURNING id::text AS id`, [identity],
   );
   if (!row) throw new HttpError(404, "This expense no longer exists.");
   return { id: row.id };

@@ -1,6 +1,6 @@
 import { addExpense, deleteExpense, listExpenses, paymentUsage, updateExpense } from "../../../lib/db";
 import { HttpError, jsonBody, requireSession, respond } from "../../../lib/http";
-import { expenseId, newExpense, requestKey, timestamp } from "../../../lib/input";
+import { expenseIdentity, newExpense, requestKey, timestamp } from "../../../lib/input";
 
 export function GET(request: Request) {
   return respond(async () => {
@@ -30,13 +30,14 @@ export function PATCH(request: Request) {
   return respond(async () => {
     await requireSession();
     const body = await jsonBody(request);
-    return updateExpense(expenseId(body.id), newExpense(body));
+    return updateExpense(expenseIdentity(body.id, body.request_key), newExpense(body));
   });
 }
 
 export function DELETE(request: Request) {
   return respond(async () => {
     await requireSession();
-    return deleteExpense(expenseId((await jsonBody(request)).id));
+    const body = await jsonBody(request);
+    return deleteExpense(expenseIdentity(body.id, body.request_key));
   });
 }

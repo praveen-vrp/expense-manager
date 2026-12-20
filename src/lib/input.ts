@@ -85,5 +85,13 @@ export function requestKey(value: unknown) {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
     throw new HttpError(400, "Choose a valid request key.");
   }
+
   return value.toLowerCase();
+}
+
+export function expenseIdentity(id: unknown, key: unknown) {
+  if (typeof id === "string" && /^[1-9]\d*$/.test(id)) return BigInt(id);
+  const resolvedKey = requestKey(key);
+  if (resolvedKey) return resolvedKey;
+  throw new HttpError(400, "Choose a valid expense to update.");
 }

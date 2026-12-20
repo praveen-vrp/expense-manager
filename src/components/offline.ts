@@ -9,6 +9,8 @@ export type ExpenseMutation = {
   body: Record<string, unknown>;
   optimistic: Expense;
   error?: string;
+  version?: number;
+  cancelled?: boolean;
 };
 type QueueEvent = { pending: number; syncing: boolean; message?: string; synced?: number };
 
@@ -73,6 +75,28 @@ async function remove(store: string, key: string) {
   });
 }
 
+async function currentMutation(key: string) {
+  return get<ExpenseMutation>(queueStore, key);
+}
+
+async function removeMutationVersion(key: string, version: number) {
+  const db = await openDb();
+  return new Promise<boolean>((resolve, reject) => {
+    const transaction = db.transaction(queueStore, "readwrite");
+    const store = transaction.objectStore(queueStore);
+    const request = store.get(key);
+    let removed = false;
+    request.onsuccess = () => {
+      const current = request.result as ExpenseMutation | undefined;
+      if (current && (current.version ?? 0) === version) store.delete(key);
+      removed = !current || (current.version ?? 0) === version;
+    };
+    transaction.oncomplete = () => resolve(removed);
+    request.onerror = () => reject(new Error("Could not finish synchronizing a local change."));
+    transaction.onerror = () => reject(new Error("Could not finish synchronizing a local change."));
+  });
+}
+
 function announce(detail: QueueEvent) {
   window.dispatchEvent(new CustomEvent<QueueEvent>(queueEvent, { detail }));
 }
@@ -105,11 +129,16 @@ export async function enqueueExpense(method: QueueMethod, body: Record<string, u
   const pendingAdd = queue.find((item) => item.method === "POST" && item.optimistic.id === expenseId);
   if (pendingAdd && method !== "DELETE") {
     const requestKey = String(pendingAdd.body.request_key);
-    const next = { ...pendingAdd, body: { ...body, request_key: requestKey }, optimistic };
+    const next = { ...pendingAdd, body: { ...body, request_key: requestKey }, optimistic, version: (pendingAdd.version ?? 0) + 1 };
     await put(queueStore, next);
   } else if (method === "DELETE") {
     if (pendingAdd) {
-      await remove(queueStore, pendingAdd.key);
+      await put(queueStore, {
+        ...pendingAdd,
+        cancelled: true,
+        optimistic,
+        version: (pendingAdd.version ?? 0) + 1,
+      });
     } else {
       const previous = [...queue].reverse().find((item) => item.method !== "POST" && String(item.body.id) === expenseId);
       if (previous) await remove(queueStore, previous.key);
@@ -121,8 +150,8 @@ export async function enqueueExpense(method: QueueMethod, body: Record<string, u
     const previous = method === "PATCH"
       ? [...queue].reverse().find((item) => item.method === "PATCH" && String(item.body.id) === expenseId) : undefined;
     const record: ExpenseMutation = previous
-      ? { ...previous, body, optimistic, error: undefined }
-      : { key: crypto.randomUUID(), method, order: Date.now(), body, optimistic };
+      ? { ...previous, body, optimistic, error: undefined, version: (previous.version ?? 0) + 1 }
+      : { key: crypto.randomUUID(), method, order: Date.now(), body, optimistic, version: 0 };
     await put(queueStore, record);
   }
   const pending = await queuedMutations();
@@ -151,10 +180,36 @@ export function syncQueue(force = false) {
     let latestError: string | undefined;
     for (const mutation of initial) {
       try {
-        await api("expenses", mutation.method === "POST"
+        if (mutation.cancelled) {
+          await removeMutationVersion(mutation.key, mutation.version ?? 0);
+          synced += 1;
+          continue;
+        }
+        let saved: unknown = await api("expenses", mutation.method === "POST"
           ? write("POST", mutation.body)
           : { method: mutation.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(mutation.body) });
-        await remove(queueStore, mutation.key);
+        if (mutation.method === "POST") {
+          let current = await currentMutation(mutation.key);
+          const savedExpense = saved as Expense;
+          if (current?.cancelled) {
+            await api("expenses", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: savedExpense.id, request_key: mutation.body.request_key }),
+            });
+          }
+          while (current && (current.version ?? 0) > (mutation.version ?? 0)) {
+            if (!current.cancelled) {
+              saved = await api<Expense>("expenses", write("PATCH", {
+                ...current.body, id: savedExpense.id, request_key: current.body.request_key ?? mutation.body.request_key,
+              }));
+            }
+            const version = current.version ?? 0;
+            current = await currentMutation(mutation.key);
+            if (!current || (current.version ?? 0) === version) break;
+          }
+        }
+        if (!(await removeMutationVersion(mutation.key, (await currentMutation(mutation.key))?.version ?? mutation.version ?? 0))) continue;
         synced += 1;
       } catch (error) {
         if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 &&
@@ -179,7 +234,7 @@ export function mergeQueued(base: Expense[], queued: ExpenseMutation[], account:
   const expenses = new Map(base.map((expense) => [expense.id, expense]));
   for (const mutation of queued) {
     const id = String(mutation.body.id ?? mutation.optimistic.id);
-    if (mutation.method === "DELETE") {
+    if (mutation.cancelled || mutation.method === "DELETE") {
       expenses.delete(id);
     } else if (mutation.method === "POST") {
       expenses.set(mutation.optimistic.id, mutation.optimistic);

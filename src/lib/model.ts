@@ -20,6 +20,7 @@ export type Expense = {
   note: string;
   account_type: string;
   payment_type: string;
+  request_key?: string;
 };
 
 export const defaults: Config = {

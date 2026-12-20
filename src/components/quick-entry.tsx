@@ -67,8 +67,9 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
     setBusy(true);
     try {
       const id = expense?.id ?? localExpenseId();
+      const requestKey = expense?.request_key ?? crypto.randomUUID();
       const body: Record<string, unknown> = {
-        ...(expense ? { id } : { request_key: crypto.randomUUID() }),
+        ...(expense ? { id, request_key: expense.request_key } : { request_key: requestKey }),
         amount: amount.endsWith(".") ? amount.slice(0, -1) : amount,
         category, sub_category: subcategory, payment_type: payment, account_type: account,
         note, date: new Date(date).toISOString(),
@@ -76,6 +77,7 @@ export function QuickEntry({ config, account, expense, initialDate, onClose, onS
       const optimistic: Expense = {
         id, amount: Number(body.amount), category, sub_category: subcategory,
         payment_type: payment, account_type: account, note, date: String(body.date),
+        request_key: requestKey,
       };
       await onSaved(optimistic, expense ? "PATCH" : "POST", body);
     } catch (error) {

@@ -48,6 +48,12 @@ test("authenticated API initializes settings and preserves retired labels and ac
   assert.equal(created.date, entry.date);
   const { result: retried } = await request("expenses", 201, { method: "POST", body: entry });
   assert.equal(retried.id, created.id, "Retries with the same request key must not duplicate an expense.");
+  const { result: localUpdate } = await request("expenses", 200, {
+    method: "PATCH",
+    body: { ...entry, id: `local:${crypto.randomUUID()}`, amount: "11.25", note: "Updated before first sync completed" },
+  });
+  assert.equal(localUpdate.id, created.id, "An optimistic update is resolved by request_key.");
+  assert.equal(localUpdate.amount, 11.25);
   await update("categories", "save", category, { name: category, emoji: "🧾", subcategories: ["Other"] });
   await request("expenses", 409, { method: "POST", body: entry });
   await update("categories", "delete", category);
@@ -59,7 +65,7 @@ test("authenticated API initializes settings and preserves retired labels and ac
     return request(`expenses?${new URLSearchParams({ account: name, from, to })}`, 200);
   }
   const { result: stored } = await list(renamed);
-  assert.deepEqual(stored, [{ ...created, account_type: renamed }]);
+  assert.deepEqual(stored, [{ ...localUpdate, account_type: renamed }]);
   const edited = { ...entry, id: created.id, amount: "12.75", note: "Updated note", account_type: renamed, date: "2026-04-04T19:30:00.000Z" };
   const { result: updated } = await request("expenses", 200, { method: "PATCH", body: edited });
   assert.equal(updated.amount, 12.75);
