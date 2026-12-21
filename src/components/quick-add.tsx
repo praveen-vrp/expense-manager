@@ -110,8 +110,8 @@ export default function QuickAddShortcut() {
   async function saved(expense: Expense, method: "POST" | "PATCH", body: Record<string, unknown>) {
     const next = await enqueueExpense(method, body, expense);
     setPending(next);
-    setOpen(false);
     setNotice(`₹${expense.amount.toFixed(2)} saved to ${expense.account_type}.${navigator.onLine ? " Syncing in the background." : " It will sync when you’re online."}`);
+    setKey((count) => count + 1);
     void syncQueue();
   }
 
@@ -132,7 +132,7 @@ export default function QuickAddShortcut() {
       <label>Account<select value={account} onChange={(event) => chooseAccount(event.target.value)}>
         {config.account_types.map((name) => <option key={name}>{name}</option>)}
       </select></label>
-      {notice && <p className="notice" role="status">{notice}</p>}
+      {notice && !open && <p className="notice" role="status">{notice}</p>}
       <button className="button primary quick-add-open" onClick={() => { setKey((count) => count + 1); setOpen(true); setNotice(""); }}>
         <Icon name="plus"/> Add another expense
       </button>
@@ -140,5 +140,6 @@ export default function QuickAddShortcut() {
     </main>
     {open && <QuickEntry key={`${key}:${account}`} config={config} account={account} onClose={() => setOpen(false)}
       onSaved={saved} onDeleted={async () => {}}/>}
+    {open && notice && <div className="sync-toast" role="status" aria-live="polite"><span className="sync-toast-dot"/>{notice}</div>}
   </div>;
 }
