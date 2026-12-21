@@ -83,6 +83,12 @@ label input:not([type="radio"]), label select, .sub-row input {
 }
 .brand { display: flex; align-items: center; gap: .65rem; font-weight: 780; font-size: .97rem; line-height: 1.05; }
 .brand-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--green); color: #f2f6eb; }
+.quick-add-brand { color: inherit; text-decoration: none; }
+.quick-add-page { min-height: 100dvh; padding: clamp(1rem, 4vw, 2rem); background: var(--canvas); }
+.quick-add-page > header { display: flex; justify-content: space-between; align-items: center; width: min(100%, 560px); margin: 0 auto 1rem; }
+.quick-add-summary { display: grid; gap: 1rem; width: min(100%, 560px); margin: 0 auto; }
+.quick-add-open { min-height: 50px; }
+.quick-add-tip { font-size: .78rem; text-align: center; }
 
 .app-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100dvh; }
 .sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2.2rem; background: #eef1e8; border-right: 1px solid var(--line); padding: 1.65rem 1rem; }

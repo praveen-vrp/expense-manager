@@ -2,8 +2,9 @@ const CACHE = "expense-manager-app-v2";
 
 async function cacheShell() {
   const cache = await caches.open(CACHE);
-  const response = await fetch("/", { cache: "no-store" });
-  await cache.put("/", response.clone());
+  const responses = await Promise.all(["/", "/add"].map((path) => fetch(path, { cache: "no-store" })));
+  await Promise.all(responses.map((response, index) => cache.put(["/", "/add"][index], response.clone())));
+  const response = responses[0];
   const html = await response.text();
   const assets = [...new Set([...html.matchAll(/(?:src|href)="([^"]+)"/g)]
     .map((match) => match[1])
@@ -32,9 +33,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(async (response) => {
-      if (response.ok) (await caches.open(CACHE)).put("/", response.clone());
+      if (response.ok) (await caches.open(CACHE)).put(url.pathname, response.clone());
       return response;
-    }).catch(async () => (await caches.match("/")) ?? Response.error()));
+    }).catch(async () => (await caches.match(url.pathname)) ?? (await caches.match("/")) ?? Response.error()));
     return;
   }
   if (url.pathname.startsWith("/_next/static/")) {
