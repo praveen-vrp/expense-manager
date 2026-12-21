@@ -28,8 +28,12 @@ export async function signedIn() {
   return Number(expiry) > Date.now() && equal(signature, sign(expiry));
 }
 
-export async function requireSession() {
-  if (!(await signedIn())) throw new HttpError(401, "Sign in to access your expenses.");
+export async function requireSession(request?: Request) {
+  if (await signedIn()) return;
+  const authorization = request?.headers.get("authorization");
+  const prefix = "Bearer ";
+  if (authorization?.startsWith(prefix) && equal(authorization.slice(prefix.length), env.password)) return;
+  throw new HttpError(401, "Sign in to access your expenses.");
 }
 
 export async function login(password: unknown, request: Request) {

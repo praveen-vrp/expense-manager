@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Expense Manager Quick Add",
+  "description": "Add expenses directly from Chrome's toolbar.",
+  "version": "1.0.0",
+  "action": {
+    "default_title": "Add expense",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["storage"],
+  "optional_host_permissions": ["https://*/*"],
+  "minimum_chrome_version": "102"
+}

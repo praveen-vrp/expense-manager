@@ -19,6 +19,10 @@ test("authenticated API initializes settings and preserves retired labels and ac
   await request("config", 401);
   await request("expenses", 401);
   await request("session", 401, { method: "POST", body: { password: "incorrect" } });
+  const bearerConfig = await fetch(new URL("/api/config", url), {
+    headers: { Authorization: `Bearer ${password}` },
+  });
+  assert.equal(bearerConfig.status, 200, "Chrome extension bearer authentication should work.");
   const { response } = await request("session", 200, { method: "POST", body: { password } });
   const sessionCookie = response.headers.get("set-cookie");
   assert.match(sessionCookie, /HttpOnly/i);

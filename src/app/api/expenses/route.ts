@@ -4,7 +4,7 @@ import { expenseIdentity, newExpense, requestKey, timestamp } from "../../../lib
 
 export function GET(request: Request) {
   return respond(async () => {
-    await requireSession();
+    await requireSession(request);
     const query = new URL(request.url).searchParams;
     const account = query.get("account");
     if (query.get("payment_usage") === "true") {
@@ -20,7 +20,7 @@ export function GET(request: Request) {
 
 export function POST(request: Request) {
   return respond(async () => {
-    await requireSession();
+    await requireSession(request);
     const body = await jsonBody(request);
     return addExpense(newExpense(body), requestKey(body.request_key));
   }, 201);
@@ -28,7 +28,7 @@ export function POST(request: Request) {
 
 export function PATCH(request: Request) {
   return respond(async () => {
-    await requireSession();
+    await requireSession(request);
     const body = await jsonBody(request);
     return updateExpense(expenseIdentity(body.id, body.request_key), newExpense(body));
   });
@@ -36,7 +36,7 @@ export function PATCH(request: Request) {
 
 export function DELETE(request: Request) {
   return respond(async () => {
-    await requireSession();
+    await requireSession(request);
     const body = await jsonBody(request);
     return deleteExpense(expenseIdentity(body.id, body.request_key));
   });

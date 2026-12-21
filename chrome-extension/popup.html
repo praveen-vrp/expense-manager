@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Manager Quick Add</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo" aria-hidden="true">▣</span><span>Expense<br>Manager</span></div>
+    <button id="settings" class="icon-button" type="button" aria-label="Extension settings">•••</button>
+  </header>
+
+  <main id="setup" hidden>
+    <p class="eyebrow">CHROME QUICK ADD</p>
+    <h1>Connect your workspace</h1>
+    <label>Vercel URL<input id="endpoint" type="url" placeholder="https://your-app.vercel.app" required></label>
+    <label>Workspace password<input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="hint">The password is stored only for the current Chrome browser session.</p>
+    <button id="connect" class="primary" type="button">Connect</button>
+  </main>
+
+  <main id="entry" hidden>
+    <label class="account">Account<select id="account"></select></label>
+    <label class="amount"><span>AMOUNT IN INR</span><span class="amount-box">₹ <input id="amount" inputmode="decimal" placeholder="0.00" aria-label="Amount in INR"></span></label>
+    <div id="keypad" class="keypad" aria-label="Amount keypad"></div>
+    <div class="fields">
+      <label>Note<input id="note" maxlength="500" placeholder="Optional"></label>
+      <label>Date<input id="date" type="datetime-local"></label>
+      <label>Category<select id="category"></select></label>
+      <label>Subcategory<select id="subcategory"></select></label>
+    </div>
+    <fieldset><legend>Payment type</legend><div id="payments" class="payments"></div></fieldset>
+    <button id="save" class="primary" type="button">Save expense</button>
+  </main>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <button id="open-app" class="open-app" type="button">Open full app</button>
+  <script src="popup.js"></script>
+</body>
+</html>
